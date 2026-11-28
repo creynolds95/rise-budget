@@ -19,6 +19,8 @@ import { NavRow } from '../components/primitives/Rows';
 import { Skeleton } from '../components/primitives/Skeleton';
 import { Icon } from '../components/primitives/Icon';
 import { CustomizeDashboard } from '../components/CustomizeDashboard';
+import { OneScreenDashboard, type PanelId } from '../components/OneScreenDashboard';
+import { useIsDesktop } from '../lib/media';
 import {
   AccountsTile,
   DebtTile,
@@ -137,6 +139,7 @@ export function Dashboard() {
   const backups = useBackupStatus();
   const usage = useUsage();
   const [customizing, setCustomizing] = useState(false);
+  const desktop = useIsDesktop();
   // A brand-new install (no accounts at all) opens the setup guide once.
   const accountCount = accounts.data?.length;
   useEffect(() => {
@@ -323,9 +326,8 @@ export function Dashboard() {
   };
   const order = tileOrder(me?.settings.dashboard ?? null);
   const visible = order.all.filter((id) => order.shown.has(id) && tiles[id]);
-
-  return (
-    <div className="gutter mx-auto max-w-2xl pt-6 pb-12">
+  const notes = (
+    <>
       <ReportReadyNote />
       <HealthNotes
         sync={syncStatus.data}
@@ -338,6 +340,52 @@ export function Dashboard() {
       {accounts.data && (
         <StaleNotes accounts={accounts.data} today={today} tz={me?.timezone} dismissible />
       )}
+    </>
+  );
+
+  if (!desktop) {
+    // Phone: one screen. Until the owner customizes, every block shows; after, Customize's
+    // switches decide (order is the desktop list's business).
+    const on = (id: DashboardTile) => me?.settings.dashboard == null || order.shown.has(id);
+    const panels: PanelId[] = [
+      on('spending') && 'spending',
+      on('savings') && 'goals',
+      (on('mortgageSchedule') || on('mortgageYear')) && 'mortgage',
+      on('retirement') && 'retirement',
+    ].filter((x): x is PanelId => !!x);
+    return (
+      <>
+        <OneScreenDashboard
+          show={{
+            surplus: on('surplus'),
+            review: on('review'),
+            budget: on('budget'),
+            over: on('overBudget'),
+            accounts: on('accounts'),
+          }}
+          panels={panels}
+          notes={notes}
+          surplus={{
+            cents: surplus.data?.freeToMoveCents ?? 0,
+            loaded: !!surplus.data,
+            noSchedule: (surplus.data?.paySchedules.length ?? 1) === 0,
+          }}
+          reviewCount={reviewCount}
+          surplusReviewCount={surplusReviewCount}
+          period={p}
+          expenseCarriedCents={expenseCarriedCents}
+          over={over}
+          names={byId}
+          month={month}
+        />
+        <CustomizeDashboard open={customizing} onClose={() => setCustomizing(false)} />
+      </>
+    );
+  }
+
+  return (
+    <div className="gutter mx-auto max-w-2xl pt-6 pb-12">
+      {notes}
       <div className="flex flex-col gap-8">
         {visible.map((id) => (
           <div key={id}>{tiles[id]}</div>

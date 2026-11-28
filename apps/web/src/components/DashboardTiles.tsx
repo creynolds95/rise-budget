@@ -37,7 +37,7 @@ function Tile({ title, to, children }: { title: string; to: string; children: Re
 
 const NotSetUp = () => <p className="text-ink-muted">Not set up</p>;
 
-export function RetirementTile() {
+function useRetirement() {
   const me = useMe().data;
   const accounts = useAccounts().data;
   const plan = me?.settings.retirement ?? null;
@@ -54,6 +54,11 @@ export function RetirementTile() {
       f: fanView(plan, start, monthly, plan.goalAge),
     };
   }, [plan, accounts]);
+  return { me, accounts, plan, view };
+}
+
+export function RetirementTile() {
+  const { me, accounts, plan, view } = useRetirement();
   return (
     <Tile title="Retirement" to="/financial-health/retirement">
       {!me || !accounts ? (
@@ -264,15 +269,22 @@ export function InvestmentsTile() {
 }
 
 /** Name and balance for the accounts the owner picked (none picked = every open account). */
-export function AccountsTile() {
+export function useDashboardAccounts() {
   const me = useMe().data;
   const accounts = useAccounts().data;
-  const [picking, setPicking] = useState(false);
   const picked = me?.settings.dashboardAccountIds ?? [];
   const open_ = (accounts ?? []).filter((a) => !a.archivedAt);
   // The picked list is also the display order.
   const shown =
     picked.length === 0 ? open_ : picked.flatMap((id) => open_.filter((a) => a.id === id));
+  return { ready: !!me && !!accounts, picked, shown };
+}
+
+export function AccountsTile() {
+  const me = useMe().data;
+  const accounts = useAccounts().data;
+  const [picking, setPicking] = useState(false);
+  const { picked, shown } = useDashboardAccounts();
   return (
     <section>
       <div className="flex items-center justify-between">
@@ -312,5 +324,110 @@ export function AccountsTile() {
       </div>
       <AccountsPicker open={picking} onClose={() => setPicking(false)} selectedIds={picked} />
     </section>
+  );
+}
+
+/** One-screen Dashboard panels: the tiles' content without the card, filling the height given. */
+export function RetirementPanel() {
+  const { me, accounts, plan, view } = useRetirement();
+  if (!me || !accounts) return <Skeleton className="min-h-24 flex-1" />;
+  if (!plan || !view) return <NotSetUp />;
+  return (
+    <Link to="/financial-health/retirement" className="flex min-h-0 flex-1 flex-col">
+      <p className="money-lg">
+        <span className="block type-label text-ink-muted">
+          Monthly spending at {plan.goalAge}, pre-tax
+        </span>
+        <MoneyText cents={view.v.incomeCents} whole />
+      </p>
+      <div className="mt-2 flex min-h-0 flex-1 flex-col">
+        <FanChart
+          fill
+          label="Range of projected balances"
+          fan={view.f}
+          withdrawalBps={plan.withdrawalBps}
+          interactive={false}
+        />
+      </div>
+    </Link>
+  );
+}
+
+export function MortgagePanel() {
+  const { ready, data } = useMortgage();
+  const lines = data ? lineSeries(data.view.plan, data.owed) : null;
+  const last = lines?.months.at(-1) ?? 0;
+  const labelAt = (m: number) =>
+    data
+      ? monthName(addMonths(data.period, m - (data.pending ? 1 : 0))).replace(/^(\w{3})\w* /, '$1 ')
+      : '';
+  if (!ready) return <Skeleton className="min-h-24 flex-1" />;
+  if (!data || !lines) return <NotSetUp />;
+  return (
+    <Link to="/financial-health/mortgage" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-end justify-between gap-3">
+        <p className="money-lg">
+          <span className="block type-label text-ink-muted">Mortgage paid off</span>
+          {data.view.payoffPeriod ? monthName(data.view.payoffPeriod) : '—'}
+        </p>
+        <p className="type-caption text-ink-muted money">
+          {formatCents(data.owed, { whole: true })} owed
+        </p>
+      </div>
+      {lines.months.length > 2 && (
+        <div className="mt-2 flex min-h-0 flex-1 flex-col">
+          <Chart
+            kind="lines"
+            fill
+            label="Balance, principal paid and interest paid over the life of the loan"
+            slots={lines.balance.length}
+            xLabels={[labelAt(0), labelAt(Math.round(last / 2)), labelAt(last)]}
+            lines={[
+              { label: 'Balance', values: lines.balance, color: series[0] },
+              { label: 'Principal to date', values: lines.principal, color: series[3] },
+              { label: 'Interest to date', values: lines.interest, color: series[2] },
+            ]}
+          />
+        </div>
+      )}
+    </Link>
+  );
+}
+
+export function GoalsPanel() {
+  const me = useMe().data;
+  const accounts = useAccounts().data;
+  const today = useToday();
+  const goals = me?.settings.savings?.goals ?? [];
+  if (!me || !accounts) return <Skeleton className="min-h-24 flex-1" />;
+  const views = goals.map((g) =>
+    goalView(
+      g,
+      accounts.filter((a) => !a.archivedAt),
+      periodOf(today),
+      goals,
+    ),
+  );
+  if (views.length === 0) return <NotSetUp />;
+  return (
+    <Link to="/financial-health/savings" className="flex min-h-0 flex-1 flex-col justify-around">
+      {views.map((v) => (
+        <span key={v.goal.id} className="block">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate">{v.goal.name}</span>
+            <span className="shrink-0 type-caption text-ink-muted money">
+              {formatCents(v.savedCents, { whole: true })} of{' '}
+              {formatCents(v.targetCents, { whole: true })}
+            </span>
+          </span>
+          <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-canvas">
+            <span
+              className="block h-full rounded-full bg-sage-600"
+              style={{ width: `${v.pct}%` }}
+            />
+          </span>
+        </span>
+      ))}
+    </Link>
   );
 }

@@ -236,10 +236,13 @@ export function SummaryCard({
   p,
   expenseCarriedCents,
   to,
+  compact = false,
 }: {
   p: PeriodResponse;
   expenseCarriedCents: number;
   to?: string;
+  /** Two tight lines per row, for the one-screen phone Dashboard. */
+  compact?: boolean;
 }) {
   const navigate = useNavigate();
   // The income categories are the plan (Paychecks is the source of truth); the period's own
@@ -250,9 +253,10 @@ export function SummaryCard({
   return (
     <div
       {...(to ? { role: 'link', onClick: () => navigate(to, { replace: true }) } : {})}
-      className={`rounded-card bg-surface px-4 py-1 shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
+      className={`rounded-card bg-surface px-4 ${compact ? 'py-0' : 'py-1'} shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
     >
       <SummaryRow
+        compact={compact}
         label="Income"
         plannedCents={plannedIncome || p.expectedIncomeCents}
         filledCents={p.actualIncomeCents}
@@ -261,6 +265,7 @@ export function SummaryCard({
         good
       />
       <SummaryRow
+        compact={compact}
         label="Expenses"
         plannedCents={p.totals.plannedCents}
         filledCents={p.totals.spentCents}
@@ -284,7 +289,9 @@ function SummaryRow({
   good = false,
   carriedCents = 0,
   toleranceCents = 0,
+  compact = false,
 }: {
+  compact?: boolean;
   label: string;
   plannedCents: number;
   filledCents: number;
@@ -298,6 +305,38 @@ function SummaryRow({
 }) {
   const remainingCents = plannedCents - filledCents - toleranceCents;
   const over = remainingCents < 0;
+  if (compact)
+    return (
+      <div className="border-b border-hairline py-2 last:border-b-0">
+        <div className="flex items-baseline justify-between gap-2 type-caption">
+          <span className="min-w-0 truncate">
+            <span className="type-body font-medium">{label}</span>{' '}
+            <MoneyText cents={filledCents} whole className="font-semibold" />
+            <span className="text-ink-muted">
+              {' '}
+              of <MoneyText cents={plannedCents} tone="muted" whole />
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-0.5">
+            <MoneyText
+              cents={good ? Math.abs(remainingCents) : remainingCents}
+              tone={over ? (good ? 'in' : 'over') : 'ink'}
+              whole
+              className="font-semibold"
+            />
+            <span className="ml-1 text-ink-muted">{over && good ? 'over' : 'left'}</span>
+          </span>
+        </div>
+        <div className="mt-1">
+          <FillBar
+            filledCents={filledCents + toleranceCents}
+            targetCents={plannedCents}
+            tick={tick}
+            over={!good && over}
+          />
+        </div>
+      </div>
+    );
   return (
     <div className="border-b border-hairline py-3 last:border-b-0">
       <div className="flex items-baseline justify-between">

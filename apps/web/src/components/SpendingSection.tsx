@@ -52,14 +52,31 @@ export function SpendingSection(props: { month: string; spentCents: number; elap
   );
 }
 
+/** The same pace chart without the card, stretching to fill whatever height it is given. */
+export function SpendingPanel(props: { month: string; spentCents: number; elapsedDays: number }) {
+  const report = useSpendingReport(props.month).data;
+  if (!report) return <Skeleton className="min-h-24 flex-1" />;
+  return (
+    <PaceAgainstLastMonth
+      month={props.month}
+      prevMonth={addMonths(props.month, -1)}
+      elapsedDays={props.elapsedDays}
+      spentCents={props.spentCents}
+      days={report.days}
+      fill
+    />
+  );
+}
+
 function PaceAgainstLastMonth(props: {
+  fill?: boolean;
   month: string;
   prevMonth: string;
   elapsedDays: number;
   spentCents: number;
   days: { date: string; cents: number }[];
 }) {
-  const { month, prevMonth, elapsedDays } = props;
+  const { month, prevMonth, elapsedDays, fill = false } = props;
   const current = cumulativeSpend(month, props.days, elapsedDays);
   const previous = cumulativeSpend(prevMonth, props.days);
   const slots = Math.max(current.length, previous.length, 28);
@@ -70,25 +87,28 @@ function PaceAgainstLastMonth(props: {
   const prevName = monthName(prevMonth, false);
 
   return (
-    <>
-      <p className="money-lg">
-        <MoneyText cents={props.spentCents} whole />
-      </p>
-      <p className="mt-1 text-ink-muted">
-        {!hasPrevious ? (
-          `Spent so far in ${name}.`
-        ) : delta === 0 ? (
-          `Level with ${prevName} at this point.`
-        ) : (
-          <>
-            <MoneyText cents={Math.abs(delta)} tone={delta > 0 ? 'over' : 'in'} whole />{' '}
-            {delta > 0 ? 'more' : 'less'} than by the {ordinal(elapsedDays)} of {prevName}
-          </>
-        )}
-      </p>
-      <div className="mt-5">
+    <div className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+      <div className={fill ? 'flex items-end justify-between gap-3' : undefined}>
+        <p className="money-lg">
+          <MoneyText cents={props.spentCents} whole />
+        </p>
+        <p className={fill ? 'text-right type-caption text-ink-muted' : 'mt-1 text-ink-muted'}>
+          {!hasPrevious ? (
+            `Spent so far in ${name}.`
+          ) : delta === 0 ? (
+            `Level with ${prevName} at this point.`
+          ) : (
+            <>
+              <MoneyText cents={Math.abs(delta)} tone={delta > 0 ? 'over' : 'in'} whole />{' '}
+              {delta > 0 ? 'more' : 'less'} than by the {ordinal(elapsedDays)} of {prevName}
+            </>
+          )}
+        </p>
+      </div>
+      <div className={fill ? 'mt-2 flex min-h-0 flex-1 flex-col' : 'mt-5'}>
         <Chart
           kind="lines"
+          fill={fill}
           label={`Running spending total: ${name} against ${prevName}`}
           slots={slots}
           detailed
@@ -99,7 +119,9 @@ function PaceAgainstLastMonth(props: {
           ]}
         />
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 type-caption text-ink-muted">
+      <ul
+        className={`mt-3 flex-wrap gap-x-6 gap-y-1 type-caption text-ink-muted ${fill ? 'hidden' : 'flex'}`}
+      >
         <Legend color={series[0]} label={name} />
         <Legend color={series[1]} label={prevName}>
           <span>
@@ -107,7 +129,7 @@ function PaceAgainstLastMonth(props: {
           </span>
         </Legend>
       </ul>
-    </>
+    </div>
   );
 }
 
