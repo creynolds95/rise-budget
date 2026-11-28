@@ -67,6 +67,8 @@ export function Chart(
         /** Monarch-style: dollar values down the side, shading under the live line, and its
          * total labelled at the end of the line. */
         detailed?: boolean;
+        /** Stretch to the height the parent gives (a flex column) instead of a fixed 10rem. */
+        fill?: boolean;
       }
   ) & { label: string; range?: Range; onRange?: (r: Range) => void },
 ) {
@@ -110,14 +112,15 @@ export function Chart(
     const r = e.currentTarget.getBoundingClientRect();
     setActive(nearestIndex((e.clientX - r.left) / Math.max(1, r.width), multi.slots));
   };
+  const fill = props.kind === 'lines' && !!props.fill;
   const hit = active !== null ? linePoints[active] : undefined;
   const at = active !== null ? xy[active] : undefined;
   return (
-    <figure className="m-0">
+    <figure className={fill ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>
       {/* Touch and drag along a line chart to read the balance on that date. */}
-      <div className={detailed ? 'flex' : undefined}>
+      <div className={fill ? 'flex min-h-16 flex-1' : detailed ? 'flex' : undefined}>
         {detailed && (
-          <div aria-hidden className="relative h-40 w-11 shrink-0">
+          <div aria-hidden className={`relative w-11 shrink-0 ${fill ? '' : 'h-40'}`}>
             {ticks.map((v) => (
               <span
                 key={v}
@@ -130,7 +133,7 @@ export function Chart(
           </div>
         )}
         <div
-          className="relative min-w-0 flex-1 select-none"
+          className={`relative min-w-0 flex-1 select-none ${fill ? 'min-h-16' : ''}`}
           {...(multi
             ? {
                 style: { touchAction: 'pan-y' },
@@ -161,7 +164,7 @@ export function Chart(
             viewBox={`0 0 ${W} ${H}`}
             role="img"
             aria-label={props.label}
-            className="h-40 w-full"
+            className={fill ? 'absolute inset-0 size-full' : 'h-40 w-full'}
             preserveAspectRatio="none"
           >
             {(detailed ? ticks.map((v) => tickY(v) / H) : [0.25, 0.5, 0.75]).map((f) => (

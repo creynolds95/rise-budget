@@ -52,3 +52,6 @@ Another signed-in device: Settings → Passkeys → add one. None: use a recover
 - Every migration is additive. Never rewrite a whole table in one migration (100k writes/day cap).
 - Every new screen's query must use an index; add it to `apps/api/test/reads.test.ts`.
 - Bulk imports are chunked and re-runnable; if one stops at the daily limit, run it again after the reset. Rows already in are skipped.
+
+## Which version is running?
+Settings (bottom) shows `Version 1.2 · abc1234 · date`. The number is the root `package.json` `version` (`1.2.0`; the patch digit stays 0). Bump it in each PR you merge: minor (1.2 → 1.3) for a change, major (1.x → 2.0) for a redesign. After a merge, tag it so the number maps to a commit: `git tag v1.3 <commit> && git push origin v1.3`. A tag only marks the commit; whether it is live is the `deploy` run in GitHub → Actions.

@@ -218,7 +218,7 @@ function AppVersion({ timeZone }: { timeZone: string | undefined }) {
   return (
     <div className="mt-6 flex min-h-11 items-center justify-between gap-4">
       <p className="type-caption text-ink-muted money">
-        Version {RUNNING.commit} · {built}
+        Version {RUNNING.release} · {RUNNING.commit} · {built}
         <br />
         {stale ? (
           <span className="text-ink">Update available</span>

@@ -3,9 +3,15 @@ import { useEffect, useState } from 'react';
 export interface Build {
   version: string;
   commit: string;
+  /** Owner-facing release number (`1.2`); absent on builds from before it existed. */
+  release?: string;
 }
 
-export const RUNNING: Build = { version: __APP_VERSION__, commit: __APP_COMMIT__ };
+export const RUNNING: Build = {
+  version: __APP_VERSION__,
+  commit: __APP_COMMIT__,
+  release: __APP_RELEASE__,
+};
 
 /** True when the deployed build differs from the one running. */
 export function isStale(running: Build, latest: Build): boolean {

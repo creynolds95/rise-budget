@@ -25,6 +25,7 @@ export function FanChart({
   fan,
   withdrawalBps,
   interactive = true,
+  fill = false,
   income = (balance) => monthlyIncomeFor(balance, withdrawalBps),
 }: {
   label: string;
@@ -32,6 +33,8 @@ export function FanChart({
   /** What each balance supports per month at this withdrawal rate, shown above the balance. */
   withdrawalBps: number;
   interactive?: boolean;
+  /** Stretch to the height the parent gives (a flex column) instead of a fixed 10rem. */
+  fill?: boolean;
   /** Monthly income a balance supports; the plan's view adds Social Security to it. */
   income?: (balanceCents: number) => number;
 }) {
@@ -52,9 +55,9 @@ export function FanChart({
     setActive(nearestIndex((e.clientX - r.left) / Math.max(1, r.width), fan.length));
   };
   return (
-    <figure className="m-0">
+    <figure className={fill ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>
       <div
-        className="relative select-none"
+        className={`relative select-none ${fill ? 'min-h-16 flex-1' : ''}`}
         {...(interactive
           ? {
               style: { touchAction: 'pan-y' },
@@ -73,7 +76,7 @@ export function FanChart({
           viewBox={`0 0 ${W} ${H}`}
           role="img"
           aria-label={label}
-          className="h-40 w-full"
+          className={fill ? 'absolute inset-0 size-full' : 'h-40 w-full'}
           preserveAspectRatio="none"
         >
           <polygon points={area('p90', 'p10')} fill={color.sage300} opacity={0.35} />

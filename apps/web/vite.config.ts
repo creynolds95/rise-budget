@@ -1,3 +1,4 @@
+import root from '../../package.json';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -7,7 +8,12 @@ import { defineConfig } from 'vitest/config';
 const env =
   (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
+// The owner-facing release (major.minor) comes from the root package.json "version"; bump it
+// with each merge. The patch digit stays 0, npm just wants three parts.
+const release = root.version.split('.').slice(0, 2).join('.');
+
 const build = {
+  release,
   version: new Date().toISOString(),
   commit: env['GITHUB_SHA']?.slice(0, 7) ?? 'local',
 };
@@ -17,6 +23,7 @@ export default defineConfig({
     // Each build busts the persisted cache, so old data shapes never meet new code.
     __APP_VERSION__: JSON.stringify(build.version),
     __APP_COMMIT__: JSON.stringify(build.commit),
+    __APP_RELEASE__: JSON.stringify(build.release),
   },
   plugins: [
     // The deployed build's identity, outside the service worker's precache, so Settings can
