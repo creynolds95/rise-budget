@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import type { PeriodResponse } from '../lib/types';
 import { SCROLLER_ID } from '../lib/scroller';
 import { transitionClick } from '../lib/transition';
+import { shortDate } from '../lib/dates';
 import { surplusTone } from '../lib/surplus';
 import { SummaryCard } from '../routes/Budget';
 import { AccountsPicker } from './AccountsPicker';
@@ -34,7 +35,7 @@ const PANELS: { id: PanelId; label: string }[] = [
 /** Most tabs shown at once. */
 const TAB_CAP = 4;
 /** Least height that shows a headline, a chart and its axis labels whole, with padding. */
-const PANEL_MIN = 216;
+const PANEL_MIN = 230;
 /** Where tapping a tab's content goes: the full version of what the panel summarises. */
 const PANEL_TO: Record<PanelId, string> = {
   spending: '/budget',
@@ -90,10 +91,13 @@ function Surplus({
   cents,
   loaded,
   noSchedule,
+  payday,
 }: {
   cents: number;
   loaded: boolean;
   noSchedule: boolean;
+  /** The next pay date (YYYY-MM-DD), shown beside the number when known. */
+  payday: string | null;
 }) {
   const navigate = useNavigate();
   return (
@@ -101,14 +105,25 @@ function Surplus({
       <Link
         to="/cash-to-payday"
         onClick={transitionClick(navigate, '/cash-to-payday')}
-        className={`${card} block px-4 py-[5px] active:bg-sage-100`}
+        className="block rounded-card bg-sage-100 px-4 py-[5px] shadow-soft ring-1 ring-sage-300 active:brightness-95"
       >
         {!loaded ? (
           <Skeleton className="h-9 w-32" />
         ) : noSchedule ? (
           <span className="type-body text-ink-muted">Confirm your pay dates</span>
         ) : (
-          <MoneyText cents={cents} tone={surplusTone(cents)} className="money-lg" whole />
+          <div className="flex items-center justify-between gap-3">
+            <MoneyText cents={cents} tone={surplusTone(cents)} className="money-lg" whole />
+            <span className="type-caption text-right leading-[14px] text-ink-muted">
+              On hand until payday
+              {payday && (
+                <>
+                  <br />
+                  <span className="money font-semibold text-ink">{shortDate(payday)}</span>
+                </>
+              )}
+            </span>
+          </div>
         )}
       </Link>
     </Block>
@@ -274,6 +289,11 @@ function HealthPanel(props: {
   return (
     <div className="flex flex-none flex-col" style={{ height: PANEL_MIN }}>
       <section className="flex min-h-0 flex-1 flex-col gap-1">
+        <div className="flex items-center gap-2.5 text-[10.5px] leading-3 font-semibold tracking-[0.16em] text-gold-text uppercase">
+          <span aria-hidden className="h-px flex-1 bg-linear-to-r from-transparent to-gold" />
+          Financial health
+          <span aria-hidden className="h-px flex-1 bg-linear-to-l from-transparent to-gold" />
+        </div>
         <div role="tablist" aria-label="Financial health" className="flex gap-1">
           {tabs.map((t) => (
             <button
@@ -322,7 +342,7 @@ export function OneScreenDashboard(props: {
   blocks: TopId[];
   panels: PanelId[];
   notes: ReactNode;
-  surplus: { cents: number; loaded: boolean; noSchedule: boolean };
+  surplus: { cents: number; loaded: boolean; noSchedule: boolean; payday: string | null };
   reviewCount: number;
   surplusReviewCount: number;
   period: PeriodResponse;
@@ -354,6 +374,7 @@ export function OneScreenDashboard(props: {
                       cents={props.surplus.cents}
                       loaded={props.surplus.loaded}
                       noSchedule={props.surplus.noSchedule}
+                      payday={props.surplus.payday}
                     />
                   );
                 case 'review':

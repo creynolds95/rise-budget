@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { DashboardTile } from '@rise/shared/schemas';
 import { Link, useNavigate } from 'react-router';
 import { NetWorthSection } from './Accounts';
-import { surplusTone } from '../lib/surplus';
+import { nextPayday, surplusTone } from '../lib/surplus';
 import { SummaryCard } from './Budget';
 import { SpendingSection, WhereItWent } from '../components/SpendingSection';
 import { HealthNotes } from '../components/HealthNotes';
@@ -380,6 +380,7 @@ export function Dashboard() {
             cents: surplus.data?.freeToMoveCents ?? 0,
             loaded: !!surplus.data,
             noSchedule: (surplus.data?.paySchedules.length ?? 1) === 0,
+            payday: nextPayday(surplus.data?.paySchedules ?? [], today),
           }}
           reviewCount={reviewCount}
           surplusReviewCount={surplusReviewCount}

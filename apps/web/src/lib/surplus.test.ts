@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailySeries, inBalanceNote, surplusTone, tooltipLines } from './surplus';
+import { dailySeries, inBalanceNote, nextPayday, surplusTone, tooltipLines } from './surplus';
 
 describe('surplus', () => {
   it('green above zero, clay below, ink at zero', () => {
@@ -53,5 +53,21 @@ describe('inBalanceNote', () => {
     expect(inBalanceNote({ kind: 'expense', lagDays: 2 })).toBe(
       'Out of your balance, transaction usually 2 days behind',
     );
+  });
+});
+
+describe('nextPayday', () => {
+  const sch = (d: string) => ({ series: { nextExpectedDate: d } });
+  it('takes the soonest date that is not in the past', () => {
+    expect(
+      nextPayday([sch('2026-12-19'), sch('2026-12-05'), sch('2026-11-20')], '2026-11-29'),
+    ).toBe('2026-12-05');
+  });
+  it('counts today as payday', () => {
+    expect(nextPayday([sch('2026-11-29')], '2026-11-29')).toBe('2026-11-29');
+  });
+  it('is null with no usable date', () => {
+    expect(nextPayday([], '2026-11-29')).toBeNull();
+    expect(nextPayday([sch('2026-11-01')], '2026-11-29')).toBeNull();
   });
 });

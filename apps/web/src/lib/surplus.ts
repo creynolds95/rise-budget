@@ -3,6 +3,15 @@ import type { ScheduleRow } from './types';
 /** Surplus is green, a shortfall is clay (the app's red); zero reads as plain ink. */
 export const surplusTone = (cents: number) => (cents > 0 ? 'in' : cents < 0 ? 'over' : 'ink');
 
+/** The soonest pay date that is today or later, or null when none is known. */
+export function nextPayday(
+  schedules: { series: { nextExpectedDate: string } }[],
+  today: string,
+): string | null {
+  const dates = schedules.map((s) => s.series.nextExpectedDate).filter((d) => d >= today);
+  return dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : null;
+}
+
 export interface DayItem {
   label: string;
   cents: number;
