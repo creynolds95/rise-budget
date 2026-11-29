@@ -26,6 +26,7 @@ export function FanChart({
   withdrawalBps,
   interactive = true,
   fill = false,
+  showAge = true,
   income = (balance) => monthlyIncomeFor(balance, withdrawalBps),
 }: {
   label: string;
@@ -35,6 +36,8 @@ export function FanChart({
   interactive?: boolean;
   /** Stretch to the height the parent gives (a flex column) instead of a fixed 10rem. */
   fill?: boolean;
+  /** The "Age n" line above the readout; off where the heading already says the age. */
+  showAge?: boolean;
   /** Monthly income a balance supports; the plan's view adds Social Security to it. */
   income?: (balanceCents: number) => number;
 }) {
@@ -57,7 +60,7 @@ export function FanChart({
   return (
     <figure className={fill ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>
       <div
-        className={`relative select-none ${fill ? 'min-h-16 flex-1' : ''}`}
+        className={`relative select-none ${fill ? 'min-h-10 flex-1' : ''}`}
         {...(interactive
           ? {
               style: { touchAction: 'pan-y' },
@@ -105,8 +108,8 @@ export function FanChart({
         )}
       </div>
       <figcaption aria-live="polite" className="mt-2 type-caption text-ink-muted money">
-        <span className="block text-center">Age {shown.age}</span>
-        <span className="mt-1 grid grid-cols-3 text-center">
+        {showAge && <span className="block text-center">Age {shown.age}</span>}
+        <span className={`${showAge ? 'mt-1 ' : ''}grid grid-cols-3 text-center`}>
           {(
             [
               ['Bad market', shown.p10],
