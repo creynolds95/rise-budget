@@ -16,14 +16,14 @@
   --color-sage-600: #3e7c57;
   --color-sage-300: #a6c0ae;
   --color-sage-100: #eaf1ec;
-  --color-banner: #263a2e;
+  --color-banner: #203b2d;
   --color-banner-ink: #ffffff;
-  --color-gold: #b8862a;
-  --color-gold-text: #7a5a12;
+  --color-gold: #b5945b;
+  --color-gold-text: #7a5f2f;
   --color-gold-100: #f7deaa;
-  --color-clay: #9a3b26;
+  --color-clay: #9a4a3b;
   --color-clay-100: #f6e7e1;
-  --color-clay-text: #8f3622;
+  --color-clay-text: #8a4234;
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Fraunces', ui-serif, Georgia, serif;
@@ -52,10 +52,10 @@
     --color-sage-600: #6fa886;
     --color-sage-300: #345140;
     --color-sage-100: #1d2a21;
-    --color-banner: #16241b;
+    --color-banner: #203b2d;
     --color-banner-ink: #ecefe6;
-    --color-gold: #d9a94a;
-    --color-gold-text: #e0be72;
+    --color-gold: #b5945b;
+    --color-gold-text: #d6bc8a;
     --color-gold-100: #2e2712;
     --color-clay: #d98a6c;
     --color-clay-100: #3a211a;
@@ -73,10 +73,10 @@
   --color-sage-600: #6fa886;
   --color-sage-300: #345140;
   --color-sage-100: #1d2a21;
-  --color-banner: #16241b;
+  --color-banner: #203b2d;
   --color-banner-ink: #ecefe6;
-  --color-gold: #d9a94a;
-  --color-gold-text: #e0be72;
+  --color-gold: #b5945b;
+  --color-gold-text: #d6bc8a;
   --color-gold-100: #2e2712;
   --color-clay: #d98a6c;
   --color-clay-100: #3a211a;

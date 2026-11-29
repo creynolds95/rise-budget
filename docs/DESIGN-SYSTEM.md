@@ -20,19 +20,19 @@ element identical visual weight and no hierarchy. Rise does not.
   --surface:      #FFFFFF;  /* raised content */
   --hairline:     #E6E7E1;  /* dividers */
 
-  --banner:       #263A2E;  /* header / status bar (dark: #16241B) */
+  --banner:       #203B2D;  /* header / status bar, light and dark; the reference green */
   --sage-700:     #2E6F49;  /* positive amounts, pressed, emphasis text — 6.0:1 on white */
   --sage-600:     #3E7C57;  /* primary actions, bar fills — 5.0:1 on white */
   --sage-300:     #A6C0AE;  /* fills, inactive rail */
   --sage-100:     #EAF1EC;  /* selected states, tints */
 
-  --gold:         #B8862A;  /* accent + data-viz ONLY — 3.2:1, NEVER text */
-  --gold-text:    #7A5A12;  /* when gold must carry words — 6.4:1 */
+  --gold:         #B5945B;  /* accent + data-viz ONLY — 2.7:1, NEVER text */
+  --gold-text:    #7A5F2F;  /* when gold must carry words — 5.7:1 */
   --gold-100:     #F7DEAA;  /* review strip */
 
-  --clay:         #9A3B26;  /* overspend (brick) / carried deficit — NOT red */
+  --clay:         #9A4A3B;  /* overspend (brick) / carried deficit — NOT red */
   --clay-100:     #F6E7E1;
-  --clay-text:    #8F3622;  /* clay text on tints */
+  --clay-text:    #8A4234;  /* clay text on tints */
 }
 ```
 
