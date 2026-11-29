@@ -43,10 +43,9 @@ import { localToday, shortDate } from '../lib/dates';
 import { currentSubscription, disablePush, enablePush, pushSupport } from '../lib/push';
 import { isStale, RUNNING, updateApp, useLatestBuild } from '../lib/version';
 import { healthSummary } from '../lib/health';
-import { BUILT_IN_QUOTES, BUILT_IN_SCRIPTURE } from '../lib/splashQuotes';
 import { HealthSection, useHealthChecks } from './Health';
 import { ShareSection } from './Share';
-import { QuotesSection, ScriptureSection, SplashSection } from './SplashSettings';
+import { SplashSection } from './SplashSettings';
 import {
   useAccounts,
   useBackupStatus,
@@ -71,8 +70,6 @@ const TagsSection = lazy(() => import('./Tags').then((m) => ({ default: m.TagsSe
 const SECTIONS = {
   appearance: 'Appearance',
   splash: 'Welcome screen',
-  scripture: 'Scripture',
-  quotes: 'Quotes',
   budget: 'Budget settings',
   alerts: 'Alerts',
   categories: 'Categories',
@@ -181,22 +178,6 @@ export function Settings() {
             to="/settings/splash"
             title="Welcome screen"
             state={me ? (me.settings.splash.enabled ? 'On' : 'Off') : undefined}
-          />
-          <Card
-            to="/settings/scripture"
-            title="Scripture"
-            state={
-              me
-                ? `${BUILT_IN_SCRIPTURE.length + me.settings.splash.scripture.length} verses`
-                : undefined
-            }
-          />
-          <Card
-            to="/settings/quotes"
-            title="Quotes"
-            state={
-              me ? `${BUILT_IN_QUOTES.length + me.settings.splash.quotes.length} quotes` : undefined
-            }
           />
           <Card
             to="/settings/security"
@@ -324,8 +305,6 @@ export function SettingsSection() {
         <div className="gutter pt-4">
           {s === 'appearance' && <AppearanceSection />}
           {s === 'splash' && <SplashSection />}
-          {s === 'scripture' && <ScriptureSection />}
-          {s === 'quotes' && <QuotesSection />}
           {s === 'budget' && <BudgetSection />}
           {s === 'alerts' && <AlertsSection />}
           {s === 'categories' && <CategoriesSection />}
