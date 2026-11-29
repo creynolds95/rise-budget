@@ -254,8 +254,8 @@
     font-size: 31px;
   }
   .surplus-figure.money-lg {
-    font-size: 33px;
-    line-height: 38px;
+    font-size: 40px;
+    line-height: 40px;
   }
 }
 @utility gutter {
