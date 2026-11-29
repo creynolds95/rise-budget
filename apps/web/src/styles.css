@@ -235,6 +235,25 @@
     inset-inline: min(0px, calc((100% - 44px) / 2));
   }
 }
+/* Dashboard page only: every type size one pixel smaller. */
+.dash-compact {
+  .type-body {
+    font-size: 15px;
+  }
+  .type-label {
+    font-size: 12px;
+  }
+  .type-caption {
+    font-size: 11px;
+  }
+  .type-title {
+    font-size: 23px;
+  }
+  .type-display,
+  .money-lg {
+    font-size: 31px;
+  }
+}
 @utility gutter {
   padding-left: 16px;
   padding-right: 16px;
