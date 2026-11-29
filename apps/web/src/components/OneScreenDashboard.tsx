@@ -147,7 +147,7 @@ function Over({
   const rest = items.length - shown.length;
   return (
     <Block name="Over budget">
-      <div className={`${card} border-l-4 border-clay px-4 py-px`}>
+      <div className={`${card} border-l-4 border-clay px-4 py-px text-[14px]`}>
         {shown.map((i) => {
           const to = `/budget/${i.categoryId}?m=${month}`;
           const c = names.get(i.categoryId);
@@ -199,7 +199,7 @@ function Accounts({ cap }: { cap: number }) {
         </button>
       }
     >
-      <div className={`${card} px-4 py-0`}>
+      <div className={`${card} px-4 py-0 text-[14px]`}>
         {!ready ? (
           <Skeleton className="my-1 h-16 w-full" />
         ) : shown.length === 0 ? (
