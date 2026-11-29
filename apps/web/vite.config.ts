@@ -28,6 +28,7 @@ export default defineConfig({
   define: {
     __APP_NAME__: JSON.stringify(brand.active ? brand.name : ''),
     __APP_INITIAL__: JSON.stringify(brand.initial),
+    __APP_EST__: JSON.stringify(brand.est),
     // Each build busts the persisted cache, so old data shapes never meet new code.
     __APP_VERSION__: JSON.stringify(build.version),
     __APP_COMMIT__: JSON.stringify(build.commit),
@@ -47,11 +48,20 @@ export default defineConfig({
     {
       name: 'rise-brand-html',
       transformIndexHtml(html) {
-        const name = brand.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+        const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+        const name = esc(brand.name);
         return html
           .replace(/(apple-mobile-web-app-title" content=")[^"]*/, `$1${name}`)
           .replace(/<title>[^<]*<\/title>/, `<title>${name}</title>`)
-          .replace('<!--splash-name-->', brand.active ? `<p id="splash-name">${name}</p>` : '');
+          .replace(
+            '<!--splash-name-->',
+            brand.active
+              ? `<p id="splash-name">${name}</p>` +
+                  (brand.est
+                    ? `<span id="splash-rule"></span><p id="splash-est">Est. ${esc(brand.est)}</p>`
+                    : '')
+              : '',
+          );
       },
     },
     react(),

@@ -508,7 +508,7 @@ describe('T16 auth middleware + error contract', () => {
       },
       balanceAlerts: { minCents: 10_000, accounts: [] },
       monthlyReport: { zip: '', lifeNotes: [] },
-      splash: { enabled: true, name: '', scripture: [], quotes: [] },
+      splash: { enabled: true, name: '', est: '', scripture: [], quotes: [] },
     });
   });
 
