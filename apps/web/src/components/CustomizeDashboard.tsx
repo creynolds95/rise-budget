@@ -1,7 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DashboardTile } from '@rise/shared/schemas';
 import { api } from '../lib/api';
-import { TILE_LABELS, tileOrder } from '../lib/dashboard';
+import {
+  applySection,
+  PANEL_LABELS,
+  sectionRows,
+  TILE_LABELS,
+  type DashboardSection,
+} from '../lib/dashboard';
+import { useIsDesktop } from '../lib/media';
 import { useMe } from '../lib/queries';
 import { Sheet } from './primitives/Sheet';
 import { Sortable } from './primitives/Sortable';
@@ -18,19 +25,31 @@ function Grip() {
   );
 }
 
-/** Show, hide and reorder the Dashboard's tiles. Every change saves as it's made. */
-export function CustomizeDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const me = useMe().data;
-  const qc = useQueryClient();
-  const save = useMutation({
-    mutationFn: (dashboard: DashboardTile[]) => api('PATCH', '/me/settings', { dashboard }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
-  });
-  const { all, shown } = tileOrder(me?.settings.dashboard ?? null);
+/** One group of rows: its own drag-to-reorder list and switches. */
+function SectionList({
+  heading,
+  note,
+  section,
+  phone,
+  saved,
+  save,
+}: {
+  heading: string;
+  note: string;
+  section: DashboardSection;
+  phone: boolean;
+  saved: DashboardTile[] | null;
+  save: (next: DashboardTile[]) => void;
+}) {
+  const { all, shown } = sectionRows(saved, section, phone);
+  const label = (t: DashboardTile) =>
+    (section === 'panel' ? PANEL_LABELS[t] : null) ?? TILE_LABELS[t];
   const commit = (order: readonly DashboardTile[], on: ReadonlySet<DashboardTile>) =>
-    save.mutate(order.filter((t) => on.has(t)));
+    save(applySection(saved, section, phone, order, on));
   return (
-    <Sheet open={open} title="Customize dashboard" onClose={onClose}>
+    <section className="mb-5">
+      <h3 className="type-label text-ink-muted">{heading}</h3>
+      <p className="mb-2 type-caption text-ink-faint">{note}</p>
       <Sortable
         items={all.map((id) => ({ id }))}
         onReorder={(ids) => commit(ids as DashboardTile[], shown)}
@@ -43,14 +62,14 @@ export function CustomizeDashboard({ open, onClose }: { open: boolean; onClose: 
               <span
                 {...(grip as object)}
                 role="button"
-                aria-label={`Drag ${TILE_LABELS[tile]} to reorder`}
+                aria-label={`Drag ${label(tile)} to reorder`}
                 className="flex size-11 shrink-0 items-center justify-center text-ink-faint"
               >
                 <Grip />
               </span>
-              <span className="min-w-0 flex-1 truncate">{TILE_LABELS[tile]}</span>
+              <span className="min-w-0 flex-1 truncate">{label(tile)}</span>
               <Toggle
-                label={TILE_LABELS[tile]}
+                label={label(tile)}
                 on={shown.has(tile)}
                 onChange={(on) =>
                   commit(all, new Set(on ? [...shown, tile] : [...shown].filter((t) => t !== tile)))
@@ -60,6 +79,41 @@ export function CustomizeDashboard({ open, onClose }: { open: boolean; onClose: 
           );
         }}
       </Sortable>
+    </section>
+  );
+}
+
+/**
+ * Show, hide and reorder the Dashboard, in two sections that match the phone screen: the
+ * full-width blocks on top and the tabs of the panel below. Every change saves as it's made.
+ */
+export function CustomizeDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const me = useMe().data;
+  const phone = !useIsDesktop();
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (dashboard: DashboardTile[]) => api('PATCH', '/me/settings', { dashboard }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  });
+  const saved = me?.settings.dashboard ?? null;
+  const common = { phone, saved, save: (next: DashboardTile[]) => save.mutate(next) };
+  return (
+    <Sheet open={open} title="Customize dashboard" onClose={onClose}>
+      <SectionList heading="Top" note="Full-width tiles" section="top" {...common} />
+      <SectionList
+        heading="Bottom panel"
+        note="Tabs in the panel. All off hides the panel."
+        section="panel"
+        {...common}
+      />
+      {!phone && (
+        <SectionList
+          heading="More"
+          note="Shown on the desktop list only"
+          section="more"
+          {...common}
+        />
+      )}
     </Sheet>
   );
 }
