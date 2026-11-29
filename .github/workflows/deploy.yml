@@ -45,6 +45,7 @@ jobs:
         env:
           APP_NAME: ${{ vars.APP_NAME }}
           APP_INITIAL: ${{ vars.APP_INITIAL }}
+          APP_EST: ${{ vars.APP_EST }}
       # Even listing applied migrations costs D1 reads, and fails outright once the free daily
       # cap is spent — which used to block releases that had no schema change at all. So only
       # touch D1 when a migration changed since the last deploy that went live (a failed deploy

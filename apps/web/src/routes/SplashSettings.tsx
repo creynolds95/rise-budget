@@ -7,6 +7,7 @@ import { Group, GroupRow } from '../components/primitives/Group';
 import { Toggle } from '../components/primitives/Toggle';
 import { api } from '../lib/api';
 import { useMe } from '../lib/queries';
+import { BRAND_EST } from '../lib/brand';
 import { SPLASH_DEFAULT_NAME } from '../lib/splash';
 import { BUILT_IN_QUOTES, BUILT_IN_SCRIPTURE } from '../lib/splashQuotes';
 
@@ -27,8 +28,10 @@ const FIELD =
 export function SplashSection() {
   const { splash, ready, save } = useSplash();
   const [name, setName] = useState<string | null>(null);
+  const [est, setEst] = useState<string | null>(null);
   if (!ready) return null;
   const shown = name ?? splash.name;
+  const shownEst = est ?? splash.est;
   return (
     <Group
       title="Welcome screen"
@@ -52,6 +55,21 @@ export function SplashSection() {
           onBlur={() => {
             if (name !== null && name.trim() !== splash.name) save.mutate({ ...splash, name });
             setName(null);
+          }}
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-ink-faint"
+        />
+      </GroupRow>
+      <GroupRow label="Est." htmlFor="splash-est" hint="A year under the name. Blank shows none.">
+        <input
+          id="splash-est"
+          value={shownEst}
+          maxLength={12}
+          inputMode="numeric"
+          placeholder={BRAND_EST || 'None'}
+          onChange={(e) => setEst(e.target.value)}
+          onBlur={() => {
+            if (est !== null && est.trim() !== splash.est) save.mutate({ ...splash, est });
+            setEst(null);
           }}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-ink-faint"
         />

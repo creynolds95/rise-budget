@@ -16,3 +16,4 @@ interface Window {
 /** Install identity from build-time config (scripts/brand.mjs); empty for a neutral build. */
 declare const __APP_NAME__: string;
 declare const __APP_INITIAL__: string;
+declare const __APP_EST__: string;
