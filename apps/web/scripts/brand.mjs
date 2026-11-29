@@ -21,6 +21,12 @@ const GREEN_DARK = '#203B2D';
 const GOLD = '#B5945B';
 const CREAM = '#F4EFE4';
 const CANVAS_LIGHT = '#F6F3EA';
+// How big the crest is drawn: the scale maps the 100-unit crest box onto the 1024px tile. The shield
+// (with stroke) is ~87.5 units tall and ~69.5 wide, so 9.2 fills ~79% of the tile's height, close
+// to a typical iOS icon's artwork. The maskable icon keeps the whole shield inside the 80% safe
+// circle (radius 410px): the shield's farthest corner is ~47 units from centre, so 8.6 -> 405px.
+const SCALE = 9.2;
+const SCALE_MASKABLE = 8.6;
 const SHIELD = 'M50 8L83 19V50C83 71 69 83 50 92C31 83 17 71 17 50V19Z';
 
 /** Reads the identity from the environment (est: the optional "Est. 2022" line); `active` is false for a plain neutral build. */
@@ -72,9 +78,9 @@ export function buildBrandedPublic({ initial }) {
   rmSync(out, { recursive: true, force: true });
   cpSync(join(root, 'public'), out, { recursive: true });
 
-  const dark = crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: 7.4, radius: 220 });
-  const maskable = crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: 5.6, radius: 0 });
-  const light = crest({ initial, bg: CANVAS_LIGHT, ink: GREEN_DARK, scale: 7.4, radius: 220 });
+  const dark = crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: SCALE, radius: 220 });
+  const maskable = crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: SCALE_MASKABLE, radius: 0 });
+  const light = crest({ initial, bg: CANVAS_LIGHT, ink: GREEN_DARK, scale: SCALE, radius: 220 });
   const lightBody = (s) => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
 <style>.l{display:none}@media (prefers-color-scheme:light){.d{display:none}.l{display:inline}}</style>
@@ -87,7 +93,7 @@ export function buildBrandedPublic({ initial }) {
   // iOS rounds the corners itself, so the touch icon is a full square.
   writeFileSync(
     join(out, 'apple-touch-icon.png'),
-    png(crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: 6.6, radius: 0 }), 180),
+    png(crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: SCALE, radius: 0 }), 180),
   );
   return out;
 }
