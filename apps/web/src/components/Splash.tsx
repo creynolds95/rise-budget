@@ -38,8 +38,8 @@ export function Crest({ initial, className = '' }: { initial: string; className?
 }
 
 /**
- * The welcome screen: crest, the name, a verse or quote, and a button to go in. Off until the
- * owner turns it on in Settings. The app loads behind it, so Continue is instant.
+ * The welcome screen: crest, the name, a verse or quote, and a button to go in. On unless the
+ * owner turns it off in Settings. The app loads behind it, so Continue is instant.
  */
 export function Splash() {
   const settings = useMe().data?.settings.splash;
