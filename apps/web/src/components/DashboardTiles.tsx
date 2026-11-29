@@ -350,6 +350,7 @@ export function RetirementPanel() {
           fan={view.f}
           withdrawalBps={plan.withdrawalBps}
           interactive={false}
+          showAge={false}
         />
       </div>
     </div>
