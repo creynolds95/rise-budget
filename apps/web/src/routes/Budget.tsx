@@ -173,6 +173,11 @@ export function Budget() {
 
         <section className="mt-8">
           <h2 className="gutter type-title">Expenses</h2>
+          {expenseGroups.length > 0 && month > today.slice(0, 7) && (
+            <p className="gutter mb-1 type-caption text-ink-muted">
+              Carry-over starts on the 1st. Until then this month shows its plan only.
+            </p>
+          )}
           {expenseGroups.length > 0 && <ColumnHeadings />}
           {expenseGroups.length === 0 ? (
             <EmptyBudget onAdd={() => setAdding(true)} />
