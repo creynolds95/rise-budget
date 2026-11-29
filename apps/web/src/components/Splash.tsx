@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SPLASH_DEFAULT_NAME, drawAndSave, splashPool } from '../lib/splash';
-import { BRAND_INITIAL, BRAND_NAME } from '../lib/brand';
+import { BRAND_EST, BRAND_INITIAL, BRAND_NAME } from '../lib/brand';
 import { useMe } from '../lib/queries';
 
 /** The built-in name keeps the configured initial; a name typed in Settings uses its own first letter. */
@@ -38,8 +38,8 @@ export function Crest({ initial, className = '' }: { initial: string; className?
 }
 
 /**
- * The welcome screen: crest, the name, a verse or quote, and a button to go in. Off until the
- * owner turns it on in Settings. The app loads behind it, so Continue is instant.
+ * The welcome screen: crest, the name, a verse or quote, and a button to go in. On unless the
+ * owner turns it off in Settings. The app loads behind it, so Continue is instant.
  */
 export function Splash() {
   const settings = useMe().data?.settings.splash;
@@ -57,6 +57,7 @@ export function Splash() {
 
   if (!open || !line || !settings) return null;
   const name = settings.name.trim() || SPLASH_DEFAULT_NAME;
+  const est = settings.est.trim() || BRAND_EST;
   return (
     <div
       role="dialog"
@@ -65,11 +66,16 @@ export function Splash() {
       className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-y-auto bg-banner px-8 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-banner-ink"
     >
       <div className="flex flex-col items-center gap-3 pt-6">
-        <Crest initial={initialFor(name)} className="size-24" />
-        <p className="pl-[0.28em] text-center font-serif text-xl tracking-[0.28em] uppercase">
+        <Crest initial={initialFor(name)} className="size-32" />
+        <p className="pl-[0.3em] text-center font-serif text-2xl tracking-[0.3em] uppercase">
           {name}
         </p>
-        <span className="h-px w-14 bg-gold" />
+        <span className="h-px w-16 bg-gold" />
+        {est && (
+          <p className="pl-[0.32em] text-center font-serif text-xs tracking-[0.32em] text-banner-gold uppercase">
+            Est. {est}
+          </p>
+        )}
       </div>
       <figure className="my-8 flex max-w-md flex-col items-center gap-4 text-center">
         <blockquote className="font-serif text-2xl leading-snug italic">{line.text}</blockquote>

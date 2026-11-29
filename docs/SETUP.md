@@ -190,6 +190,7 @@ app (home-screen name, icons, favicon, boot and welcome screens), set two reposi
 |---|---|
 | `APP_NAME` | `Acme Reserve` |
 | `APP_INITIAL` | `A` (optional; defaults to the first letter of the name) |
+| `APP_EST` | `2022` (optional; shows "Est. 2022" under the name on the boot and welcome screens) |
 
 The build generates the icons from them into a git-ignored folder, so nothing personal is committed.
 For a local build, set the same two as environment variables before `pnpm --filter @rise/web build`.

@@ -337,18 +337,21 @@ export const SplashQuote = z.object({
 });
 export type SplashQuote = z.infer<typeof SplashQuote>;
 
-/** The welcome screen shown once each time the app opens. Off until the owner turns it on. */
+/** The welcome screen shown once each time the app opens. On by default; the owner can turn it off in Settings. */
 export const SplashSettings = z.object({
-  enabled: z.boolean().default(false),
+  enabled: z.boolean().default(true),
   /** Shown on the screen; its first letter is the crest's initial. Empty means "Reserve". */
   name: z.string().trim().max(40).default(''),
+  /** The year under the name ("Est. 2022"); empty falls back to the build's APP_EST, else none. */
+  est: z.string().trim().max(12).default(''),
   scripture: z.array(SplashScripture).max(200).default([]),
   quotes: z.array(SplashQuote).max(200).default([]),
 });
 export type SplashSettings = z.infer<typeof SplashSettings>;
 export const SPLASH_DEFAULTS: SplashSettings = {
-  enabled: false,
+  enabled: true,
   name: '',
+  est: '',
   scripture: [],
   quotes: [],
 };

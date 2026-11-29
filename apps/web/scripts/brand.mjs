@@ -23,12 +23,13 @@ const CREAM = '#F4EFE4';
 const CANVAS_LIGHT = '#F6F3EA';
 const SHIELD = 'M50 8L83 19V50C83 71 69 83 50 92C31 83 17 71 17 50V19Z';
 
-/** Reads the identity from the environment; `active` is false for a plain neutral build. */
+/** Reads the identity from the environment (est: the optional "Est. 2022" line); `active` is false for a plain neutral build. */
 export function readBrand(env) {
   const name = (env.APP_NAME ?? '').trim().slice(0, 40);
   const raw = (env.APP_INITIAL ?? '').trim() || name;
   const initial = [...raw][0]?.toLocaleUpperCase() ?? '';
-  return { active: Boolean(name || initial), name: name || DEFAULT_NAME, initial };
+  const est = (env.APP_EST ?? '').trim().slice(0, 12);
+  return { active: Boolean(name || initial), name: name || DEFAULT_NAME, initial, est };
 }
 
 let font;
