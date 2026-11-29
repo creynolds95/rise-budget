@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { PeriodResponse } from '../lib/types';
 import { SCROLLER_ID } from '../lib/scroller';
@@ -12,17 +12,27 @@ import { MoneyText } from './primitives/MoneyText';
 import { Skeleton } from './primitives/Skeleton';
 
 const OVER_CAP = 3;
-const ACCOUNTS_CAP = 4;
+const ACCOUNTS_CAP = 3;
 /** With nothing over budget the freed room goes to Accounts. */
-const ACCOUNTS_CAP_ROOMY = 6;
+const ACCOUNTS_CAP_ROOMY = 5;
+/** Below this window height the health panel hides and page 1 is just the month. */
+const PANEL_MIN_HEIGHT = 700;
 
 export type PanelId = 'spending' | 'goals' | 'mortgage' | 'retirement';
 const PANELS: { id: PanelId; label: string }[] = [
   { id: 'spending', label: 'Spending' },
   { id: 'goals', label: 'Goals' },
   { id: 'mortgage', label: 'Mortgage' },
-  { id: 'retirement', label: 'Retirement' },
+  { id: 'retirement', label: 'Retire' },
 ];
+/** Where tapping a tab's content goes: the full version of what the panel summarises. */
+const PANEL_TO: Record<PanelId, string> = {
+  spending: '/budget',
+  goals: '/financial-health/savings',
+  mortgage: '/financial-health/mortgage',
+  retirement: '/financial-health/retirement',
+};
+const TAB_KEY = 'rise.dashboard.healthTab';
 
 /** The height of the scrolling area, so the pages can be exactly one screen tall. */
 function useScrollerHeight(): number | undefined {
@@ -157,7 +167,6 @@ function Over({
 }
 
 function Accounts({ cap }: { cap: number }) {
-  const navigate = useNavigate();
   const { ready, picked, shown } = useDashboardAccounts();
   const [picking, setPicking] = useState(false);
   const list = shown.slice(0, cap);
@@ -165,22 +174,13 @@ function Accounts({ cap }: { cap: number }) {
     <Block
       name="Accounts"
       action={
-        <span className="-mr-2 flex items-center">
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            className="min-h-6 px-2 type-label text-ink-muted active:text-ink"
-          >
-            Edit
-          </button>
-          <Link
-            to="/accounts"
-            onClick={transitionClick(navigate, '/accounts')}
-            className="min-h-6 px-2 type-label text-ink-muted active:text-ink"
-          >
-            See all ›
-          </Link>
-        </span>
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          className="-mr-2 min-h-6 px-2 type-label text-ink-muted active:text-ink"
+        >
+          Edit
+        </button>
       }
     >
       <div className={`${card} px-4 py-0.5`}>
@@ -211,71 +211,108 @@ function Accounts({ cap }: { cap: number }) {
   );
 }
 
-/** Page 2: Spending, Goals, Mortgage and Retirement, each filling an equal share of the screen. */
-function HealthPage(props: {
+function useTallEnough(): boolean {
+  const [tall, setTall] = useState(() => window.innerHeight >= PANEL_MIN_HEIGHT);
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-height: ${PANEL_MIN_HEIGHT}px)`);
+    const on = () => setTall(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return tall;
+}
+
+function savedTab(panels: PanelId[]): PanelId {
+  try {
+    const v = localStorage.getItem(TAB_KEY);
+    if (v && panels.includes(v as PanelId)) return v as PanelId;
+  } catch {
+    /* private mode: the first tab is fine */
+  }
+  return panels[0] as PanelId;
+}
+
+/**
+ * The compact health panel under Accounts: Spending / Goals / Mortgage / Retire, each a headline
+ * and a small chart. Tapping the content opens that tab's full page.
+ */
+function HealthPanel(props: {
   panels: PanelId[];
   month: string;
   spentCents: number;
   elapsedDays: number;
 }) {
+  const navigate = useNavigate();
+  const tabs = PANELS.filter((x) => props.panels.includes(x.id));
+  const [picked, setPicked] = useState<PanelId>(() => savedTab(props.panels));
+  const active = tabs.some((t) => t.id === picked) ? picked : (tabs[0]?.id as PanelId);
+  const to = PANEL_TO[active];
+  const pick = (id: PanelId) => {
+    setPicked(id);
+    try {
+      localStorage.setItem(TAB_KEY, id);
+    } catch {
+      /* not remembered, still works */
+    }
+  };
   return (
-    <div className="gutter mx-auto flex h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
-      {PANELS.filter((x) => props.panels.includes(x.id)).map((x) => (
-        <Block
-          key={x.id}
-          name={x.label}
-          className={x.id === 'goals' ? 'flex-none' : 'min-h-40 flex-1'}
+    <Block
+      name="Financial health"
+      className="min-h-40 flex-1"
+      action={
+        <Link
+          to={to}
+          onClick={transitionClick(navigate, to)}
+          className="-mr-2 min-h-6 px-2 type-label text-ink-muted active:text-ink"
         >
-          <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden p-3`}>
-            {x.id === 'spending' && (
-              <SpendingPanel
-                month={props.month}
-                spentCents={props.spentCents}
-                elapsedDays={props.elapsedDays}
-              />
-            )}
-            {x.id === 'goals' && <GoalsPanel />}
-            {x.id === 'mortgage' && <MortgagePanel />}
-            {x.id === 'retirement' && <RetirementPanel />}
-          </div>
-        </Block>
-      ))}
-    </div>
-  );
-}
-
-function Dots({ page, count, go }: { page: number; count: number; go: (i: number) => void }) {
-  if (count < 2) return null;
-  return (
-    <div
-      className="flex justify-center gap-2 pt-1 pb-1.5"
-      role="tablist"
-      aria-label="Dashboard page"
+          Full view ›
+        </Link>
+      }
     >
-      {Array.from({ length: count }, (_, i) => (
-        <button
-          key={i}
-          type="button"
-          role="tab"
-          aria-selected={i === page}
-          aria-label={`Page ${i + 1}`}
-          onClick={() => go(i)}
-          className="flex size-4 items-center justify-center"
+      <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-2 pb-3`}>
+        <div role="tablist" aria-label="Financial health" className="mb-2 flex gap-1.5">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={t.id === active}
+              onClick={() => pick(t.id)}
+              className={`min-h-7 rounded-full px-3 type-caption font-medium ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <Link
+          to={to}
+          onClick={transitionClick(navigate, to)}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <span className={`size-1.5 rounded-full ${i === page ? 'bg-sage-700' : 'bg-hairline'}`} />
-        </button>
-      ))}
-    </div>
+          {active === 'spending' && (
+            <SpendingPanel
+              month={props.month}
+              spentCents={props.spentCents}
+              elapsedDays={props.elapsedDays}
+            />
+          )}
+          {active === 'goals' && <GoalsPanel />}
+          {active === 'mortgage' && <MortgagePanel />}
+          {active === 'retirement' && <RetirementPanel />}
+        </Link>
+      </div>
+    </Block>
   );
 }
 
 /**
- * The phone Dashboard, two swipeable pages. Page 1 fits one screen with no scroll: Surplus, the
- * review call to action, Budget, Over budget (only when something is over) and Accounts. Page 2
- * holds Spending, Goals, Mortgage and Retirement. A very short phone scrolls within a page.
+ * The phone Dashboard: one screen, no paging. Surplus, the review call to action, Budget, Over
+ * budget (only when something is over), Accounts, and below them the health panel (hidden on a
+ * very short window). A short phone scrolls.
  */
 export function OneScreenDashboard(props: {
-  /** Which fixed blocks to show (Customize); the panels list what page 2 holds. */
+  /** Which fixed blocks to show (Customize); the panels list what the health panel holds. */
   show: { surplus: boolean; review: boolean; budget: boolean; over: boolean; accounts: boolean };
   panels: PanelId[];
   notes: ReactNode;
@@ -289,83 +326,65 @@ export function OneScreenDashboard(props: {
   month: string;
 }) {
   const height = useScrollerHeight();
+  const tall = useTallEnough();
   const { show, period: p } = props;
-  const pager = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(0);
   const showOver = show.over && props.over.length > 0;
-  const pages = props.panels.length > 0 ? 2 : 1;
-  const go = (i: number) => {
-    const el = pager.current;
-    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
-  };
   const hasNotes = props.notes != null && props.notes !== false;
   return (
     <div className="flex flex-col" style={height ? { height } : undefined}>
-      <div
-        ref={pager}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          setPage(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
-        }}
-        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <div className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto">
-          <div className="gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
-            {hasNotes && props.notes}
-            {show.surplus && (
-              <Surplus
-                cents={props.surplus.cents}
-                loaded={props.surplus.loaded}
-                noSchedule={props.surplus.noSchedule}
+      <div className="h-full w-full overflow-y-auto">
+        <div className="gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
+          {hasNotes && props.notes}
+          {show.surplus && (
+            <Surplus
+              cents={props.surplus.cents}
+              loaded={props.surplus.loaded}
+              noSchedule={props.surplus.noSchedule}
+            />
+          )}
+          {show.review && (props.reviewCount > 0 || props.surplusReviewCount > 0) && (
+            <ReviewBar
+              to={props.reviewCount > 0 ? '/review' : '/cash-to-payday#review'}
+              text={
+                <>
+                  {props.reviewCount > 0 && (
+                    <>
+                      <span className="money">{props.reviewCount}</span> new{' '}
+                      {props.reviewCount === 1 ? 'transaction' : 'transactions'}
+                    </>
+                  )}
+                  {props.reviewCount > 0 && props.surplusReviewCount > 0 && ' · '}
+                  {props.surplusReviewCount > 0 && (
+                    <>
+                      <span className="money">{props.surplusReviewCount}</span> in Surplus
+                    </>
+                  )}
+                </>
+              }
+            />
+          )}
+          {show.budget && (
+            <Block name="Budget">
+              <SummaryCard
+                compact
+                p={p}
+                expenseCarriedCents={props.expenseCarriedCents}
+                to="/budget"
               />
-            )}
-            {show.review && (props.reviewCount > 0 || props.surplusReviewCount > 0) && (
-              <ReviewBar
-                to={props.reviewCount > 0 ? '/review' : '/cash-to-payday#review'}
-                text={
-                  <>
-                    {props.reviewCount > 0 && (
-                      <>
-                        <span className="money">{props.reviewCount}</span> new{' '}
-                        {props.reviewCount === 1 ? 'transaction' : 'transactions'}
-                      </>
-                    )}
-                    {props.reviewCount > 0 && props.surplusReviewCount > 0 && ' · '}
-                    {props.surplusReviewCount > 0 && (
-                      <>
-                        <span className="money">{props.surplusReviewCount}</span> in Surplus
-                      </>
-                    )}
-                  </>
-                }
-              />
-            )}
-            {show.budget && (
-              <Block name="Budget">
-                <SummaryCard
-                  compact
-                  p={p}
-                  expenseCarriedCents={props.expenseCarriedCents}
-                  to="/budget"
-                />
-              </Block>
-            )}
-            {showOver && <Over items={props.over} names={props.names} month={props.month} />}
-            {show.accounts && <Accounts cap={showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY} />}
-          </div>
-        </div>
-        {pages > 1 && (
-          <div className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto">
-            <HealthPage
+            </Block>
+          )}
+          {showOver && <Over items={props.over} names={props.names} month={props.month} />}
+          {show.accounts && <Accounts cap={showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY} />}
+          {tall && props.panels.length > 0 && (
+            <HealthPanel
               panels={props.panels}
               month={props.month}
               spentCents={p.totals.spentCents}
               elapsedDays={p.pace.elapsedDays}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
-      <Dots page={page} count={pages} go={go} />
     </div>
   );
 }

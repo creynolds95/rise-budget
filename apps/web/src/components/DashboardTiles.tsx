@@ -35,6 +35,7 @@ function Tile({ title, to, children }: { title: string; to: string; children: Re
   );
 }
 
+const GOALS_SHOWN = 3;
 const NotSetUp = () => <p className="text-ink-muted">Not set up</p>;
 
 function useRetirement() {
@@ -333,7 +334,7 @@ export function RetirementPanel() {
   if (!me || !accounts) return <Skeleton className="min-h-24 flex-1" />;
   if (!plan || !view) return <NotSetUp />;
   return (
-    <Link to="/financial-health/retirement" className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <p className="money-lg">
         <span className="block type-label text-ink-muted">
           Monthly spending at {plan.goalAge}, pre-tax
@@ -349,7 +350,7 @@ export function RetirementPanel() {
           interactive={false}
         />
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -364,7 +365,7 @@ export function MortgagePanel() {
   if (!ready) return <Skeleton className="min-h-24 flex-1" />;
   if (!data || !lines) return <NotSetUp />;
   return (
-    <Link to="/financial-health/mortgage" className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-end justify-between gap-3">
         <p className="money-lg">
           <span className="block type-label text-ink-muted">Mortgage paid off</span>
@@ -390,7 +391,7 @@ export function MortgagePanel() {
           />
         </div>
       )}
-    </Link>
+    </div>
   );
 }
 
@@ -410,8 +411,8 @@ export function GoalsPanel() {
   );
   if (views.length === 0) return <NotSetUp />;
   return (
-    <Link to="/financial-health/savings" className="flex min-h-0 flex-1 flex-col justify-around">
-      {views.map((v) => (
+    <div className="flex min-h-0 flex-1 flex-col justify-around">
+      {views.slice(0, GOALS_SHOWN).map((v) => (
         <span key={v.goal.id} className="block">
           <span className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 truncate">{v.goal.name}</span>
@@ -428,6 +429,11 @@ export function GoalsPanel() {
           </span>
         </span>
       ))}
-    </Link>
+      {views.length > GOALS_SHOWN && (
+        <span className="block type-caption text-ink-muted">
+          +{views.length - GOALS_SHOWN} more
+        </span>
+      )}
+    </div>
   );
 }

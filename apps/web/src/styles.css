@@ -12,18 +12,18 @@
   --color-canvas: #fafaf7;
   --color-surface: #ffffff;
   --color-hairline: #e6e7e1;
-  --color-sage-700: #4a6142;
-  --color-sage-600: #5f7a55;
-  --color-sage-300: #a8bc9f;
-  --color-sage-100: #edf1ea;
-  --color-banner: #4a6142;
+  --color-sage-700: #2e6f49;
+  --color-sage-600: #3e7c57;
+  --color-sage-300: #a6c0ae;
+  --color-sage-100: #eaf1ec;
+  --color-banner: #263a2e;
   --color-banner-ink: #ffffff;
-  --color-gold: #c9a24d;
-  --color-gold-text: #8a6d22;
-  --color-gold-100: #f7f0de;
-  --color-clay: #a8563c;
+  --color-gold: #b8862a;
+  --color-gold-text: #7a5a12;
+  --color-gold-100: #f7deaa;
+  --color-clay: #9a3b26;
   --color-clay-100: #f6e7e1;
-  --color-clay-text: #97492f;
+  --color-clay-text: #8f3622;
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Fraunces', ui-serif, Georgia, serif;
@@ -45,42 +45,42 @@
     --color-ink: #ecefe6;
     --color-ink-muted: #a3aa98;
     --color-ink-faint: #767c6e;
-    --color-canvas: #14160f;
-    --color-surface: #1e2118;
-    --color-hairline: #2d3226;
-    --color-sage-700: #8fb27e;
-    --color-sage-600: #7a9a6d;
-    --color-sage-300: #435239;
-    --color-sage-100: #232b1d;
-    --color-banner: #2c3a25;
+    --color-canvas: #121612;
+    --color-surface: #1c211c;
+    --color-hairline: #2a322b;
+    --color-sage-700: #7fbf98;
+    --color-sage-600: #6fa886;
+    --color-sage-300: #345140;
+    --color-sage-100: #1d2a21;
+    --color-banner: #16241b;
     --color-banner-ink: #ecefe6;
-    --color-gold: #d4b05b;
+    --color-gold: #d9a94a;
     --color-gold-text: #e0be72;
     --color-gold-100: #2e2712;
-    --color-clay: #d98467;
+    --color-clay: #d98a6c;
     --color-clay-100: #3a211a;
-    --color-clay-text: #d98467;
+    --color-clay-text: #d98a6c;
   }
 }
 :root[data-theme='dark'] {
   --color-ink: #ecefe6;
   --color-ink-muted: #a3aa98;
   --color-ink-faint: #767c6e;
-  --color-canvas: #14160f;
-  --color-surface: #1e2118;
-  --color-hairline: #2d3226;
-  --color-sage-700: #8fb27e;
-  --color-sage-600: #7a9a6d;
-  --color-sage-300: #435239;
-  --color-sage-100: #232b1d;
-  --color-banner: #2c3a25;
+  --color-canvas: #121612;
+  --color-surface: #1c211c;
+  --color-hairline: #2a322b;
+  --color-sage-700: #7fbf98;
+  --color-sage-600: #6fa886;
+  --color-sage-300: #345140;
+  --color-sage-100: #1d2a21;
+  --color-banner: #16241b;
   --color-banner-ink: #ecefe6;
-  --color-gold: #d4b05b;
+  --color-gold: #d9a94a;
   --color-gold-text: #e0be72;
   --color-gold-100: #2e2712;
-  --color-clay: #d98467;
+  --color-clay: #d98a6c;
   --color-clay-100: #3a211a;
-  --color-clay-text: #d98467;
+  --color-clay-text: #d98a6c;
 }
 
 @layer base {

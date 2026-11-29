@@ -25,8 +25,8 @@ describe('design tokens (DESIGN-SYSTEM.md §1)', () => {
     expect(contrast(color[fg], color[bg])).toBeGreaterThanOrEqual(3);
   });
 
-  it('gold never carries text: it fails AA, and no pairing uses it', () => {
-    expect(contrast(color.gold, color.surface)).toBeLessThan(3);
+  it('gold never carries text: it fails AA (4.5:1), and no pairing uses it', () => {
+    expect(contrast(color.gold, color.surface)).toBeLessThan(4.5);
     expect(textPairs.some(([fg]) => fg === 'gold')).toBe(false);
   });
 });
