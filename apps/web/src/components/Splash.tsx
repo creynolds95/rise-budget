@@ -72,7 +72,7 @@ export function Splash() {
         </p>
         <span className="h-px w-16 bg-gold" />
         {est && (
-          <p className="pl-[0.32em] text-center font-serif text-xs tracking-[0.32em] text-[#d6bc8a] uppercase">
+          <p className="pl-[0.32em] text-center font-serif text-xs tracking-[0.32em] text-banner-gold uppercase">
             Est. {est}
           </p>
         )}
