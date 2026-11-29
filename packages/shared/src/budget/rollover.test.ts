@@ -65,12 +65,12 @@ describe('rollChain', () => {
 
   it('a month that has not ended carries nothing forward', () => {
     // Viewing from November: October has ended and rolls; November is still running, so
-    // December starts with October's carry (10000), not November's. December's adjustment
+    // December starts from zero (future months show a clean plan). December's adjustment
     // has no deficit to lift there, so it adds nothing.
     expect(rollChain(months, '2026-11')).toEqual([
       { periodId: '2026-10', carriedIn: new Map([['eat', 0]]) },
       { periodId: '2026-11', carriedIn: new Map([['eat', 10000]]) },
-      { periodId: '2026-12', carriedIn: new Map([['eat', 10000]]) },
+      { periodId: '2026-12', carriedIn: new Map([['eat', 0]]) },
     ]);
     // Still in October: nothing has ended, so later months carry nothing.
     expect(rollChain(months, '2026-10').map((r) => r.carriedIn.get('eat'))).toEqual([0, 0, 0]);

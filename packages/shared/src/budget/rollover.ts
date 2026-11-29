@@ -81,8 +81,9 @@ export function applyForgiveness(carriedCents: Cents, adjustCents: Cents): Cents
  * has nothing to lift. The same categories should appear in every month.
  *
  * A month only rolls over once it has ended: months from `current` on pass nothing forward, so
- * every later month starts with the carry as of the last ended month (plus its own adjustment, capped as above).
- * Unspent plans are never projected forward. Without `current`, every month counts as ended.
+ * every month after `current` starts from zero, as if the month before had zeroed out (owner,
+ * 2026-11-29). The real carry applies on the 1st. Unspent plans are never projected forward.
+ * Without `current`, every month counts as ended.
  */
 export function rollChain(months: readonly ChainMonth[], current?: PeriodId): RolledInto[] {
   const out: RolledInto[] = [];
@@ -98,7 +99,10 @@ export function rollChain(months: readonly ChainMonth[], current?: PeriodId): Ro
     );
     out.push({ periodId: m.periodId, carriedIn: withCarry });
     expected = nextPeriod(m.periodId);
-    if (current !== undefined && m.periodId >= current) continue;
+    if (current !== undefined && m.periodId >= current) {
+      carried = new Map();
+      continue;
+    }
     carried = new Map(
       computeMonthEnd(
         m.categories.map((c) => ({

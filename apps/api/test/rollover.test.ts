@@ -120,10 +120,10 @@ describe('live rollover', () => {
     await s.api('PATCH', `/allocations/2026-12:${s.eat.id}`, { plannedCents: 30_000 });
     await spend(s.userId, s.eat.id, 25_000, '2026-10-10');
     // October has ended: November gets its 5,000. November's unspent plan is not projected,
-    // so December and January show October's carry, unchanged.
+    // and months after the current one start from zero, as if November zeroed out.
     expect(carried((await s.api('GET', '/periods/2026-11')).json, s.eat.id)).toBe(5_000);
-    expect(carried((await s.api('GET', '/periods/2026-12')).json, s.eat.id)).toBe(5_000);
-    expect(carried((await s.api('GET', '/periods/2027-01')).json, s.eat.id)).toBe(5_000);
+    expect(carried((await s.api('GET', '/periods/2026-12')).json, s.eat.id)).toBe(0);
+    expect(carried((await s.api('GET', '/periods/2027-01')).json, s.eat.id)).toBe(0);
   });
 
   it('changing the rollover policy applies to the whole chain', async () => {
