@@ -20,18 +20,19 @@ element identical visual weight and no hierarchy. Rise does not.
   --surface:      #FFFFFF;  /* raised content */
   --hairline:     #E6E7E1;  /* dividers */
 
-  --sage-700:     #4A6142;  /* pressed, emphasis text */
-  --sage-600:     #5F7A55;  /* primary actions — 4.9:1 on white */
-  --sage-300:     #A8BC9F;  /* fills, inactive rail */
-  --sage-100:     #EDF1EA;  /* selected states, tints */
+  --banner:       #263A2E;  /* header / status bar (dark: #16241B) */
+  --sage-700:     #2E6F49;  /* positive amounts, pressed, emphasis text — 6.0:1 on white */
+  --sage-600:     #3E7C57;  /* primary actions, bar fills — 5.0:1 on white */
+  --sage-300:     #A6C0AE;  /* fills, inactive rail */
+  --sage-100:     #EAF1EC;  /* selected states, tints */
 
-  --gold:         #C9A24D;  /* accent + data-viz ONLY — 2.4:1, NEVER text */
-  --gold-text:    #8A6D22;  /* when gold must carry words — 5.2:1 */
-  --gold-100:     #F7F0DE;
+  --gold:         #B8862A;  /* accent + data-viz ONLY — 3.2:1, NEVER text */
+  --gold-text:    #7A5A12;  /* when gold must carry words — 6.4:1 */
+  --gold-100:     #F7DEAA;  /* review strip */
 
-  --clay:         #A8563C;  /* overspend / carried deficit — NOT red */
+  --clay:         #9A3B26;  /* overspend (brick) / carried deficit — NOT red */
   --clay-100:     #F6E7E1;
-  --clay-text:    #97492F;  /* clay text on --clay-100 (plain --clay is 4.29:1 there) */
+  --clay-text:    #8F3622;  /* clay text on tints */
 }
 ```
 
