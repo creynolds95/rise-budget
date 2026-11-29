@@ -43,3 +43,103 @@ export function tileOrder(saved: readonly DashboardTile[] | null): {
     shown: new Set(shown),
   };
 }
+
+/** Phone Dashboard: the full-width blocks, in their stock order. */
+export const TOP_TILES: readonly DashboardTile[] = [
+  'surplus',
+  'review',
+  'budget',
+  'overBudget',
+  'accounts',
+];
+/** Phone Dashboard: the tabs of the health panel, in their stock order. */
+export const PANEL_TILES: readonly DashboardTile[] = [
+  'spending',
+  'savings',
+  'mortgageYear',
+  'retirement',
+];
+/** Everything else lives on the desktop list only. */
+export const MORE_TILES: readonly DashboardTile[] = DASHBOARD_TILES.filter(
+  (t) => !TOP_TILES.includes(t) && !PANEL_TILES.includes(t),
+);
+
+export type DashboardSection = 'top' | 'panel' | 'more';
+export const SECTION_TILES: Record<DashboardSection, readonly DashboardTile[]> = {
+  top: TOP_TILES,
+  panel: PANEL_TILES,
+  more: MORE_TILES,
+};
+export const PANEL_LABELS: Partial<Record<DashboardTile, string>> = {
+  spending: 'Spending trend',
+  savings: 'Savings goals',
+  mortgageYear: 'Mortgage',
+  retirement: 'Retirement',
+};
+
+/** Until customized the phone shows every block and every tab. */
+const PHONE_DEFAULT: readonly DashboardTile[] = [...TOP_TILES, ...PANEL_TILES];
+
+/**
+ * The shown tiles, in order, as this device reads them. Never customized: the device's stock
+ * set. On the phone the old "Mortgage payoff schedule" switch also counts as the Mortgage tab.
+ */
+export function effectiveShown(
+  saved: readonly DashboardTile[] | null,
+  phone: boolean,
+): DashboardTile[] {
+  if (saved == null) return [...(phone ? PHONE_DEFAULT : DEFAULT_TILES)];
+  if (!phone || saved.includes('mortgageYear')) return [...saved];
+  return saved.map((t) => (t === 'mortgageSchedule' ? 'mortgageYear' : t));
+}
+
+/** One section's rows: its shown tiles in saved order, then its hidden ones. */
+export function sectionRows(
+  saved: readonly DashboardTile[] | null,
+  section: DashboardSection,
+  phone: boolean,
+): { all: DashboardTile[]; shown: Set<DashboardTile> } {
+  const group = SECTION_TILES[section];
+  const shown = effectiveShown(saved, phone).filter((t) => group.includes(t));
+  return {
+    all: [...shown, ...group.filter((t) => !shown.includes(t))],
+    shown: new Set(shown),
+  };
+}
+
+/**
+ * The new saved list after changing one section. `order` is that section's rows top to bottom,
+ * `on` which are shown. Other sections keep their tiles and places; the section's tiles take
+ * the slots it already held (or sit where its first tile was, if the count changed).
+ */
+export function applySection(
+  saved: readonly DashboardTile[] | null,
+  section: DashboardSection,
+  phone: boolean,
+  order: readonly DashboardTile[],
+  on: ReadonlySet<DashboardTile>,
+): DashboardTile[] {
+  const group = SECTION_TILES[section];
+  // Saving from the phone for the first time must not drop the desktop's stock tiles.
+  const base =
+    saved == null && phone
+      ? [...PHONE_DEFAULT, ...DEFAULT_TILES.filter((t) => !PHONE_DEFAULT.includes(t))]
+      : effectiveShown(saved, phone);
+  const next = order.filter((t) => on.has(t));
+  // The phone's Mortgage row stands for both mortgage switches when turned off.
+  const dropped = new Set<DashboardTile>(
+    phone && section === 'panel' && !on.has('mortgageYear') ? ['mortgageSchedule'] : [],
+  );
+  const kept = base.filter((t) => !dropped.has(t));
+  const slots = kept.flatMap((t, i) => (group.includes(t) ? [i] : []));
+  const out = [...kept];
+  if (slots.length === next.length) {
+    slots.forEach((slot, k) => (out[slot] = next[k] as DashboardTile));
+    return out;
+  }
+  const at = slots[0] ?? out.length;
+  const rest = out.filter((t) => !group.includes(t));
+  const before = out.slice(0, at).filter((t) => !group.includes(t)).length;
+  rest.splice(before, 0, ...next);
+  return rest;
+}

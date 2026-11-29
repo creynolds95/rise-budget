@@ -19,7 +19,7 @@ import { NavRow } from '../components/primitives/Rows';
 import { Skeleton } from '../components/primitives/Skeleton';
 import { Icon } from '../components/primitives/Icon';
 import { CustomizeDashboard } from '../components/CustomizeDashboard';
-import { OneScreenDashboard, type PanelId } from '../components/OneScreenDashboard';
+import { OneScreenDashboard, type PanelId, type TopId } from '../components/OneScreenDashboard';
 import { useIsDesktop } from '../lib/media';
 import {
   AccountsTile,
@@ -30,7 +30,7 @@ import {
   RetirementTile,
   SavingsTile,
 } from '../components/DashboardTiles';
-import { tileOrder } from '../lib/dashboard';
+import { effectiveShown, tileOrder } from '../lib/dashboard';
 import { overBudgetItems } from '../lib/overBudget';
 import { useHeaderActions } from '../lib/headerActions';
 import { get } from '../lib/api';
@@ -53,6 +53,20 @@ import { spreadMonths } from '../lib/spread';
 import { shouldOpenWelcome, welcomeDone } from '../lib/welcome';
 
 const RECENT_TXNS = 4;
+/** Which phone block / panel tab a saved tile id stands for. */
+const TOP_OF: Partial<Record<DashboardTile, TopId>> = {
+  surplus: 'surplus',
+  review: 'review',
+  budget: 'budget',
+  overBudget: 'over',
+  accounts: 'accounts',
+};
+const PANEL_OF: Partial<Record<DashboardTile, PanelId>> = {
+  spending: 'spending',
+  savings: 'goals',
+  mortgageYear: 'mortgage',
+  retirement: 'retirement',
+};
 const OVER_COLLAPSED = 3;
 
 /** Budget items past their limit, three at a time with the rest behind a toggle. */
@@ -344,25 +358,21 @@ export function Dashboard() {
   );
 
   if (!desktop) {
-    // Phone: one screen. Until the owner customizes, every block shows; after, Customize's
-    // switches decide (order is the desktop list's business).
-    const on = (id: DashboardTile) => me?.settings.dashboard == null || order.shown.has(id);
-    const panels: PanelId[] = [
-      on('spending') && 'spending',
-      on('savings') && 'goals',
-      (on('mortgageSchedule') || on('mortgageYear')) && 'mortgage',
-      on('retirement') && 'retirement',
-    ].filter((x): x is PanelId => !!x);
+    // Phone: one screen. The saved list decides which blocks and panel tabs show, and their
+    // order within each (see lib/dashboard.ts).
+    const shownIds = effectiveShown(me?.settings.dashboard ?? null, true);
+    const blocks = shownIds.flatMap((t): TopId[] => {
+      const id = TOP_OF[t];
+      return id ? [id] : [];
+    });
+    const panels = shownIds.flatMap((t): PanelId[] => {
+      const id = PANEL_OF[t];
+      return id ? [id] : [];
+    });
     return (
       <>
         <OneScreenDashboard
-          show={{
-            surplus: on('surplus'),
-            review: on('review'),
-            budget: on('budget'),
-            over: on('overBudget'),
-            accounts: on('accounts'),
-          }}
+          blocks={blocks}
           panels={panels}
           notes={notes}
           surplus={{
