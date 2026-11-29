@@ -13,7 +13,10 @@ export function FillBar({
   tick,
   over = false,
   thin = false,
+  markCents,
 }: {
+  /** A gold tick at this amount against the target (income received on the combined bar). */
+  markCents?: number;
   filledCents: number;
   targetCents: number;
   tick: Pace | null;
@@ -36,6 +39,14 @@ export function FillBar({
         className={`absolute inset-y-0 left-0 rounded-full ${over ? 'bg-clay' : 'bg-sage-600'}`}
         style={{ width: `${pct}%` }}
       />
+      {markCents !== undefined && targetCents > 0 && (
+        <span
+          data-seg="mark"
+          aria-hidden
+          className="absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded-full bg-gold"
+          style={{ left: `${Math.min(100, Math.max(0, (markCents / targetCents) * 100))}%` }}
+        />
+      )}
       {tickPct !== null && (
         <span
           data-seg="tick"
