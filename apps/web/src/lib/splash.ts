@@ -1,9 +1,10 @@
 import type { SplashSettings } from '@rise/shared/schemas';
 import { store } from './lock';
+import { BRAND_NAME } from './brand';
 import { BUILT_IN_QUOTES, BUILT_IN_SCRIPTURE, type SplashItem } from './splashQuotes';
 
 /** Name shown when the owner has not set one. */
-export const SPLASH_DEFAULT_NAME = 'Reserve';
+export const SPLASH_DEFAULT_NAME = BRAND_NAME || 'Reserve';
 
 const hash = (s: string): string => {
   let h = 5381;

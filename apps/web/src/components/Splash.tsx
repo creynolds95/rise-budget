@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SPLASH_DEFAULT_NAME, drawAndSave, splashPool } from '../lib/splash';
+import { BRAND_INITIAL, BRAND_NAME } from '../lib/brand';
 import { useMe } from '../lib/queries';
+
+/** The built-in name keeps the configured initial; a name typed in Settings uses its own first letter. */
+const initialFor = (name: string): string =>
+  BRAND_INITIAL && name === BRAND_NAME ? BRAND_INITIAL : name.charAt(0).toUpperCase();
 
 /** One showing per page load: a lock/unlock or a route change never brings it back. */
 let handled = false;
@@ -60,7 +65,7 @@ export function Splash() {
       className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-y-auto bg-banner px-8 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-banner-ink"
     >
       <div className="flex flex-col items-center gap-3 pt-6">
-        <Crest initial={name.charAt(0).toUpperCase()} className="size-24" />
+        <Crest initial={initialFor(name)} className="size-24" />
         <p className="pl-[0.28em] text-center font-serif text-xl tracking-[0.28em] uppercase">
           {name}
         </p>

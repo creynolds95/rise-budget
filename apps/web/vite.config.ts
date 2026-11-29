@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { buildBrandedPublic, readBrand } from './scripts/brand.mjs';
 
 // Node's env without pulling in @types/node for one variable.
 const env =
@@ -18,8 +19,15 @@ const build = {
   commit: env['GITHUB_SHA']?.slice(0, 7) ?? 'local',
 };
 
+// The owner's name and initial come from APP_NAME / APP_INITIAL at build time, never the repo.
+const brand = readBrand(env);
+const brandedPublic = brand.active ? buildBrandedPublic(brand) : undefined;
+
 export default defineConfig({
+  ...(brandedPublic ? { publicDir: brandedPublic } : {}),
   define: {
+    __APP_NAME__: JSON.stringify(brand.active ? brand.name : ''),
+    __APP_INITIAL__: JSON.stringify(brand.initial),
     // Each build busts the persisted cache, so old data shapes never meet new code.
     __APP_VERSION__: JSON.stringify(build.version),
     __APP_COMMIT__: JSON.stringify(build.commit),
@@ -35,6 +43,17 @@ export default defineConfig({
         this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) });
       },
     },
+    // Page title, home-screen title and the boot screen's name.
+    {
+      name: 'rise-brand-html',
+      transformIndexHtml(html) {
+        const name = brand.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+        return html
+          .replace(/(apple-mobile-web-app-title" content=")[^"]*/, `$1${name}`)
+          .replace(/<title>[^<]*<\/title>/, `<title>${name}</title>`)
+          .replace('<!--splash-name-->', brand.active ? `<p id="splash-name">${name}</p>` : '');
+      },
+    },
     react(),
     tailwindcss(),
     // ARCHITECTURE §7. The service worker precaches the app shell only. API reads are
@@ -45,8 +64,8 @@ export default defineConfig({
       injectRegister: 'script-defer',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Rise',
-        short_name: 'Rise',
+        name: brand.name,
+        short_name: brand.name,
         description: 'Your budget, one month at a time.',
         start_url: '/',
         scope: '/',

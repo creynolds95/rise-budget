@@ -13,3 +13,6 @@ interface Window {
   /** Set by an inline script in index.html, ahead of main.tsx, for the splash's min-visible time. */
   __splashStart?: number;
 }
+/** Install identity from build-time config (scripts/brand.mjs); empty for a neutral build. */
+declare const __APP_NAME__: string;
+declare const __APP_INITIAL__: string;
