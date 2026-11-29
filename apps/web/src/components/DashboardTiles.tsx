@@ -437,3 +437,50 @@ export function GoalsPanel() {
     </div>
   );
 }
+
+export function DebtPanel() {
+  const me = useMe().data;
+  const accounts = useAccounts().data;
+  const today = useToday();
+  const period = periodOf(today);
+  const plan = me?.settings.debt ?? null;
+  const student = useMemo(() => {
+    if (!plan || !accounts) return null;
+    const loans = planLoans(
+      plan,
+      accounts.filter((a) => !a.archivedAt),
+      'student',
+    );
+    if (loans.length === 0) return null;
+    return groupView(
+      loans,
+      { extraCents: plan.extraCents, strategy: plan.strategy, rollForward: plan.rollForward },
+      period,
+    );
+  }, [plan, accounts, period]);
+  if (!me || !accounts) return <Skeleton className="min-h-24 flex-1" />;
+  if (!student) return <NotSetUp />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="money-lg">
+        <span className="block type-label text-ink-muted">Student loans debt-free</span>
+        {student.debtFreePeriod ? monthName(student.debtFreePeriod) : '—'}
+      </p>
+      {student.debtFreePeriod && student.totalOwedByMonth.length > 2 && (
+        <div className="mt-2 flex min-h-0 flex-1 flex-col">
+          <Chart
+            kind="lines"
+            fill
+            label="Student loans still owed"
+            slots={student.totalOwedByMonth.length}
+            xLabels={[
+              monthName(period),
+              monthName(student.debtFreePeriod).replace(/^(\w{3})\w* /, '$1 '),
+            ]}
+            lines={[{ label: 'Owed', values: student.totalOwedByMonth, color: series[0] }]}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

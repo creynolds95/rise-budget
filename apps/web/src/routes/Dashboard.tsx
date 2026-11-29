@@ -66,6 +66,7 @@ const PANEL_OF: Partial<Record<DashboardTile, PanelId>> = {
   savings: 'goals',
   mortgageYear: 'mortgage',
   retirement: 'retirement',
+  debt: 'debt',
 };
 const OVER_COLLAPSED = 3;
 
