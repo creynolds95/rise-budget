@@ -1,0 +1,85 @@
+import { useEffect, useMemo, useState } from 'react';
+import { SPLASH_DEFAULT_NAME, drawAndSave, splashPool } from '../lib/splash';
+import { useMe } from '../lib/queries';
+
+/** One showing per page load: a lock/unlock or a route change never brings it back. */
+let handled = false;
+
+/** The crest: a shield, the first letter of the name, and a line for the reserve level. */
+export function Crest({ initial, className = '' }: { initial: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} role="img" aria-label="Crest">
+      <path
+        d="M50 8L83 19V50C83 71 69 83 50 92C31 83 17 71 17 50V19Z"
+        fill="none"
+        stroke="var(--color-gold)"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <text
+        x="50"
+        y="59"
+        textAnchor="middle"
+        fontSize="42"
+        fontWeight="600"
+        fill="var(--color-banner-ink)"
+        style={{ fontFamily: 'var(--font-serif)' }}
+      >
+        {initial}
+      </text>
+      <rect x="33" y="67" width="34" height="3" rx="1.5" fill="var(--color-gold)" />
+    </svg>
+  );
+}
+
+/**
+ * The welcome screen: crest, the name, a verse or quote, and a button to go in. Off until the
+ * owner turns it on in Settings. The app loads behind it, so Continue is instant.
+ */
+export function Splash() {
+  const settings = useMe().data?.settings.splash;
+  const [open, setOpen] = useState(false);
+  const pool = useMemo(() => (settings ? splashPool(settings) : []), [settings]);
+  const [line, setLine] = useState<ReturnType<typeof drawAndSave>>(null);
+
+  useEffect(() => {
+    if (handled || !settings) return;
+    handled = true;
+    if (!settings.enabled) return;
+    setLine(drawAndSave(pool));
+    setOpen(true);
+  }, [settings, pool]);
+
+  if (!open || !line || !settings) return null;
+  const name = settings.name.trim() || SPLASH_DEFAULT_NAME;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={name}
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-y-auto bg-banner px-8 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-banner-ink"
+    >
+      <div className="flex flex-col items-center gap-3 pt-6">
+        <Crest initial={name.charAt(0).toUpperCase()} className="size-24" />
+        <p className="pl-[0.28em] text-center font-serif text-xl tracking-[0.28em] uppercase">
+          {name}
+        </p>
+        <span className="h-px w-14 bg-gold" />
+      </div>
+      <figure className="my-8 flex max-w-md flex-col items-center gap-4 text-center">
+        <blockquote className="font-serif text-2xl leading-snug italic">{line.text}</blockquote>
+        <figcaption className="type-caption tracking-wide text-banner-ink/75">
+          {line.cite}
+        </figcaption>
+      </figure>
+      <button
+        type="button"
+        autoFocus
+        onClick={() => setOpen(false)}
+        className="min-h-12 w-full max-w-xs rounded-button border border-gold px-6 type-body font-medium text-banner-ink active:bg-white/10"
+      >
+        Continue
+      </button>
+    </div>
+  );
+}
