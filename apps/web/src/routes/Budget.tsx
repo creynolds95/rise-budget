@@ -256,7 +256,7 @@ export function SummaryCard({
   p: PeriodResponse;
   expenseCarriedCents: number;
   to?: string;
-  /** One line and a thin bar per row, for the phone Dashboard. */
+  /** One combined bar, for the phone Dashboard. */
   compact?: boolean;
 }) {
   const navigate = useNavigate();
@@ -265,13 +265,56 @@ export function SummaryCard({
   const plannedIncome = p.categories
     .filter((c) => c.groupKind === 'income')
     .reduce((n, c) => n + c.plannedCents, 0);
+  if (compact) {
+    // One bar: the track is planned income, the fill is spending, a gold tick marks income
+    // received so far, the dark tick is today. Spending past planned income turns it clay.
+    const trackCents = plannedIncome || p.expectedIncomeCents;
+    const toleranceCents = p.categories
+      .filter((c) => c.groupKind === 'expense')
+      .reduce((n, c) => n + applyTolerance(c).spentCents - c.spentCents, 0);
+    const spentCents = p.totals.spentCents;
+    const over = trackCents - spentCents - toleranceCents < 0;
+    return (
+      <div
+        {...(to ? { role: 'link', onClick: () => navigate(to, { replace: true }) } : {})}
+        className={`rounded-card bg-surface px-4 py-3 shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="type-body">
+            <MoneyText
+              cents={spentCents}
+              whole
+              tone={over ? 'over' : 'ink'}
+              className="font-semibold"
+            />
+            <span className="ml-1 text-ink-muted">spent</span>
+          </span>
+          <span className="type-caption">
+            <MoneyText cents={p.actualIncomeCents} whole className="font-semibold" />
+            <span className="text-ink-muted">
+              {' '}
+              of <MoneyText cents={trackCents} tone="muted" whole /> in
+            </span>
+          </span>
+        </div>
+        <div className="mt-2">
+          <FillBar
+            filledCents={spentCents + toleranceCents}
+            targetCents={trackCents}
+            tick={p.pace}
+            over={over}
+            markCents={p.actualIncomeCents}
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       {...(to ? { role: 'link', onClick: () => navigate(to, { replace: true }) } : {})}
-      className={`rounded-card bg-surface px-4 ${compact ? 'py-0' : 'py-1'} shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
+      className={`rounded-card bg-surface px-4 py-1 shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
     >
       <SummaryRow
-        compact={compact}
         label="Income"
         plannedCents={plannedIncome || p.expectedIncomeCents}
         filledCents={p.actualIncomeCents}
@@ -280,7 +323,6 @@ export function SummaryCard({
         good
       />
       <SummaryRow
-        compact={compact}
         label="Expenses"
         plannedCents={p.totals.plannedCents}
         filledCents={p.totals.spentCents}
@@ -304,9 +346,7 @@ function SummaryRow({
   good = false,
   carriedCents = 0,
   toleranceCents = 0,
-  compact = false,
 }: {
-  compact?: boolean;
   label: string;
   plannedCents: number;
   filledCents: number;
@@ -320,36 +360,6 @@ function SummaryRow({
 }) {
   const remainingCents = plannedCents - filledCents - toleranceCents;
   const over = remainingCents < 0;
-  if (compact)
-    // Label and "spent of planned" on one line, a thin bar under it, nothing below the bar.
-    return (
-      <div className="border-b border-hairline py-2 last:border-b-0">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="type-body font-medium">{label}</span>
-          <span className="type-caption">
-            <MoneyText
-              cents={filledCents}
-              whole
-              tone={over && !good ? 'over' : 'ink'}
-              className="font-semibold"
-            />
-            <span className="text-ink-muted">
-              {' '}
-              of <MoneyText cents={plannedCents} tone="muted" whole />
-            </span>
-          </span>
-        </div>
-        <div className="mt-1.5">
-          <FillBar
-            thin
-            filledCents={filledCents + toleranceCents}
-            targetCents={plannedCents}
-            tick={tick}
-            over={!good && over}
-          />
-        </div>
-      </div>
-    );
   return (
     <div className="border-b border-hairline py-3 last:border-b-0">
       <div className="flex items-baseline justify-between">
