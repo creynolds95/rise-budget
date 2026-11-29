@@ -105,7 +105,7 @@ function Surplus({
       <Link
         to="/cash-to-payday"
         onClick={transitionClick(navigate, '/cash-to-payday')}
-        className="block rounded-card bg-sage-100 px-4 py-[5px] shadow-soft ring-1 ring-sage-300 active:brightness-95"
+        className="block rounded-card bg-sage-100 px-4 py-[7px] shadow-soft ring-1 ring-sage-300 active:brightness-95"
       >
         {!loaded ? (
           <Skeleton className="h-9 w-32" />
@@ -113,7 +113,12 @@ function Surplus({
           <span className="type-body text-ink-muted">Confirm your pay dates</span>
         ) : (
           <div className="flex items-center justify-between gap-3">
-            <MoneyText cents={cents} tone={surplusTone(cents)} className="money-lg" whole />
+            <MoneyText
+              cents={cents}
+              tone={surplusTone(cents)}
+              className="money-lg surplus-figure"
+              whole
+            />
             <span className="type-caption text-right leading-[14px] text-ink-muted">
               On hand until payday
               {payday && (
@@ -362,71 +367,71 @@ export function OneScreenDashboard(props: {
   return (
     <div className="dash-compact flex flex-col" style={height ? { height } : undefined}>
       <div className="h-full w-full overflow-y-auto">
-        <div className="gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
+        <div
+          className={`gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5 ${hasPanel ? 'justify-between' : ''}`}
+        >
           {hasNotes && props.notes}
-          <div className={hasPanel ? 'flex flex-1 flex-col justify-evenly gap-1.5' : 'contents'}>
-            {blocks.map((id) => {
-              switch (id) {
-                case 'surplus':
-                  return (
-                    <Surplus
-                      key={id}
-                      cents={props.surplus.cents}
-                      loaded={props.surplus.loaded}
-                      noSchedule={props.surplus.noSchedule}
-                      payday={props.surplus.payday}
+          {blocks.map((id) => {
+            switch (id) {
+              case 'surplus':
+                return (
+                  <Surplus
+                    key={id}
+                    cents={props.surplus.cents}
+                    loaded={props.surplus.loaded}
+                    noSchedule={props.surplus.noSchedule}
+                    payday={props.surplus.payday}
+                  />
+                );
+              case 'review':
+                if (props.reviewCount === 0 && props.surplusReviewCount === 0) return null;
+                return (
+                  <ReviewBar
+                    key={id}
+                    to={props.reviewCount > 0 ? '/review' : '/cash-to-payday#review'}
+                    text={
+                      <>
+                        {props.reviewCount > 0 && (
+                          <>
+                            <span className="money">{props.reviewCount}</span> new{' '}
+                            {props.reviewCount === 1 ? 'transaction' : 'transactions'}
+                          </>
+                        )}
+                        {props.reviewCount > 0 && props.surplusReviewCount > 0 && ' · '}
+                        {props.surplusReviewCount > 0 && (
+                          <>
+                            <span className="money">{props.surplusReviewCount}</span> in Surplus
+                          </>
+                        )}
+                      </>
+                    }
+                  />
+                );
+              case 'budget':
+                return (
+                  <Block key={id} name="Budget">
+                    <SummaryCard
+                      compact
+                      p={p}
+                      expenseCarriedCents={props.expenseCarriedCents}
+                      to="/budget"
                     />
-                  );
-                case 'review':
-                  if (props.reviewCount === 0 && props.surplusReviewCount === 0) return null;
-                  return (
-                    <ReviewBar
-                      key={id}
-                      to={props.reviewCount > 0 ? '/review' : '/cash-to-payday#review'}
-                      text={
-                        <>
-                          {props.reviewCount > 0 && (
-                            <>
-                              <span className="money">{props.reviewCount}</span> new{' '}
-                              {props.reviewCount === 1 ? 'transaction' : 'transactions'}
-                            </>
-                          )}
-                          {props.reviewCount > 0 && props.surplusReviewCount > 0 && ' · '}
-                          {props.surplusReviewCount > 0 && (
-                            <>
-                              <span className="money">{props.surplusReviewCount}</span> in Surplus
-                            </>
-                          )}
-                        </>
-                      }
-                    />
-                  );
-                case 'budget':
-                  return (
-                    <Block key={id} name="Budget">
-                      <SummaryCard
-                        compact
-                        p={p}
-                        expenseCarriedCents={props.expenseCarriedCents}
-                        to="/budget"
-                      />
-                    </Block>
-                  );
-                case 'over':
-                  return showOver ? (
-                    <Over
-                      key={id}
-                      items={props.over}
-                      names={props.names}
-                      month={props.month}
-                      cap={cap(OVER_CAP, 2)}
-                    />
-                  ) : null;
-                case 'accounts':
-                  return <Accounts key={id} cap={ACCOUNTS_CAP} />;
-              }
-            })}
-          </div>
+                  </Block>
+                );
+              case 'over':
+                return showOver ? (
+                  <Over
+                    key={id}
+                    items={props.over}
+                    names={props.names}
+                    month={props.month}
+                    cap={cap(OVER_CAP, 2)}
+                  />
+                ) : null;
+              case 'accounts':
+                return <Accounts key={id} cap={ACCOUNTS_CAP} />;
+            }
+          })}
           {hasPanel && (
             <HealthPanel
               panels={props.panels}
