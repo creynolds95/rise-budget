@@ -36,6 +36,8 @@ const PANELS: { id: PanelId; label: string }[] = [
 const TAB_CAP = 4;
 /** Least height that shows a headline, a chart and its axis labels whole, with padding. */
 const PANEL_MIN = 230;
+/** The Financial health divider row: 12px of text plus its 4px gap. It is spaced like a tile. */
+const DIVIDER_H = 16;
 /** Where tapping a tab's content goes: the full version of what the panel summarises. */
 const PANEL_TO: Record<PanelId, string> = {
   spending: '/budget',
@@ -105,7 +107,7 @@ function Surplus({
       <Link
         to="/cash-to-payday"
         onClick={transitionClick(navigate, '/cash-to-payday')}
-        className="block rounded-card bg-sage-100 px-4 py-[7px] shadow-soft ring-1 ring-sage-300 active:brightness-95"
+        className="block rounded-card bg-sage-100 px-4 py-[6px] shadow-soft ring-1 ring-sage-300 active:brightness-95"
       >
         {!loaded ? (
           <Skeleton className="h-9 w-32" />
@@ -292,48 +294,50 @@ function HealthPanel(props: {
     }
   };
   return (
-    <div className="flex flex-none flex-col" style={{ height: PANEL_MIN }}>
-      <section className="flex min-h-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2.5 text-[10.5px] leading-3 font-semibold tracking-[0.16em] text-gold-text uppercase">
-          <span aria-hidden className="h-px flex-1 bg-linear-to-r from-transparent to-gold" />
-          Financial health
-          <span aria-hidden className="h-px flex-1 bg-linear-to-l from-transparent to-gold" />
-        </div>
-        <div role="tablist" aria-label="Financial health" className="flex gap-1">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={t.id === active}
-              onClick={() => pick(t.id)}
-              className={`relative inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded-full px-1.5 text-[11px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
+    <>
+      <div className="flex items-center gap-2.5 text-[10.5px] leading-3 font-semibold tracking-[0.16em] text-gold-text uppercase">
+        <span aria-hidden className="h-px flex-1 bg-linear-to-r from-transparent to-gold" />
+        Financial health
+        <span aria-hidden className="h-px flex-1 bg-linear-to-l from-transparent to-gold" />
+      </div>
+      <div className="flex flex-none flex-col" style={{ height: PANEL_MIN - DIVIDER_H }}>
+        <section className="flex min-h-0 flex-1 flex-col gap-1">
+          <div role="tablist" aria-label="Financial health" className="flex gap-1">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={t.id === active}
+                onClick={() => pick(t.id)}
+                className={`relative inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded-full px-1.5 text-[11px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-[9px]`}>
+            <Link
+              to={to}
+              onClick={transitionClick(navigate, to)}
+              className="flex min-h-0 flex-1 flex-col"
             >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-[9px]`}>
-          <Link
-            to={to}
-            onClick={transitionClick(navigate, to)}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            {active === 'spending' && (
-              <SpendingPanel
-                month={props.month}
-                spentCents={props.spentCents}
-                elapsedDays={props.elapsedDays}
-              />
-            )}
-            {active === 'goals' && <GoalsPanel />}
-            {active === 'mortgage' && <MortgagePanel />}
-            {active === 'retirement' && <RetirementPanel />}
-            {active === 'debt' && <DebtPanel />}
-          </Link>
-        </div>
-      </section>
-    </div>
+              {active === 'spending' && (
+                <SpendingPanel
+                  month={props.month}
+                  spentCents={props.spentCents}
+                  elapsedDays={props.elapsedDays}
+                />
+              )}
+              {active === 'goals' && <GoalsPanel />}
+              {active === 'mortgage' && <MortgagePanel />}
+              {active === 'retirement' && <RetirementPanel />}
+              {active === 'debt' && <DebtPanel />}
+            </Link>
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
 
