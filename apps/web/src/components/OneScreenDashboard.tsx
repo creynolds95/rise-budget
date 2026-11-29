@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { PeriodResponse } from '../lib/types';
 import { SCROLLER_ID } from '../lib/scroller';
@@ -34,8 +34,11 @@ const PANELS: { id: PanelId; label: string }[] = [
 ];
 /** Most tabs shown at once. */
 const TAB_CAP = 4;
-/** The panel takes this share of the room under Accounts. */
-const PANEL_SHARE = 85;
+/** The panel is this share of the scrolling area's height (about 0.75 of the 3.10 size). */
+const PANEL_FRAC = 0.27;
+const PANEL_MIN = 150;
+/** One Accounts row, with its divider. */
+const ACCOUNT_ROW = 33;
 /** Where tapping a tab's content goes: the full version of what the panel summarises. */
 const PANEL_TO: Record<PanelId, string> = {
   spending: '/budget',
@@ -254,6 +257,7 @@ function savedTab(panels: PanelId[]): PanelId {
  * and a small chart. Tapping the content opens that tab's full page.
  */
 function HealthPanel(props: {
+  height: number;
   panels: PanelId[];
   month: string;
   spentCents: number;
@@ -273,8 +277,8 @@ function HealthPanel(props: {
     }
   };
   return (
-    <div className="flex min-h-40 flex-1 flex-col">
-      <section className="flex min-h-0 flex-col gap-1" style={{ flex: `${PANEL_SHARE} 1 0%` }}>
+    <div className="flex flex-none flex-col" style={{ height: props.height }}>
+      <section className="flex min-h-0 flex-1 flex-col gap-1">
         <div role="tablist" aria-label="Financial health" className="flex gap-1">
           {tabs.map((t) => (
             <button
@@ -289,7 +293,7 @@ function HealthPanel(props: {
             </button>
           ))}
         </div>
-        <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3`}>
+        <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2`}>
           <Link
             to={to}
             onClick={transitionClick(navigate, to)}
@@ -309,7 +313,6 @@ function HealthPanel(props: {
           </Link>
         </div>
       </section>
-      <div style={{ flex: `${100 - PANEL_SHARE} 1 0%` }} />
     </div>
   );
 }
@@ -341,9 +344,33 @@ export function OneScreenDashboard(props: {
   // With no panel under them the blocks take its room.
   const cap = (n: number, extra: number) => (hasPanel ? n : n + extra);
   const hasNotes = props.notes != null && props.notes !== false;
+  const panelHeight = Math.max(PANEL_MIN, Math.round((height ?? 0) * PANEL_FRAC));
+  // The room the smaller panel frees goes to more Accounts rows, one at a time, while a whole
+  // row fits in the gap under the panel; an overflowing page takes one back.
+  const { shown } = useDashboardAccounts();
+  const baseRows = showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY;
+  const [more, setMore] = useState(0);
+  const scroller = useRef<HTMLDivElement>(null);
+  const gap = useRef<HTMLDivElement>(null);
+  const room = Math.max(0, shown.length - baseRows);
+  useLayoutEffect(() => {
+    const g = gap.current;
+    const box = scroller.current;
+    if (!hasPanel || !g || !box || height == null) return;
+    const fit = () => {
+      if (box.scrollHeight > box.clientHeight + 1) setMore((m) => Math.max(0, m - 1));
+      else if (g.clientHeight >= ACCOUNT_ROW) setMore((m) => Math.min(room, m + 1));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(g);
+    return () => ro.disconnect();
+  }, [hasPanel, height, more, room, showOver, props.over.length, props.notes]);
+  const rows = hasPanel ? baseRows + Math.min(more, room) : baseRows + 3;
   return (
     <div className="flex flex-col" style={height ? { height } : undefined}>
-      <div className="h-full w-full overflow-y-auto">
+      <div ref={scroller} className="h-full w-full overflow-y-auto">
         <div className="gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
           {hasNotes && props.notes}
           {blocks.map((id) => {
@@ -403,19 +430,19 @@ export function OneScreenDashboard(props: {
                   />
                 ) : null;
               case 'accounts':
-                return (
-                  <Accounts key={id} cap={cap(showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY, 3)} />
-                );
+                return <Accounts key={id} cap={rows} />;
             }
           })}
           {hasPanel && (
             <HealthPanel
+              height={panelHeight}
               panels={props.panels}
               month={props.month}
               spentCents={p.totals.spentCents}
               elapsedDays={p.pace.elapsedDays}
             />
           )}
+          {hasPanel && <div ref={gap} className="min-h-0 flex-1" />}
         </div>
       </div>
     </div>
