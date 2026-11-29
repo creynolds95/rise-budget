@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { SPLASH_DEFAULT_NAME, drawAndSave, splashPool } from '../lib/splash';
+import { useEffect, useState } from 'react';
+import { SPLASH_DEFAULT_NAME } from '../lib/splash';
 import { BRAND_EST, BRAND_INITIAL, BRAND_NAME } from '../lib/brand';
 import { useMe } from '../lib/queries';
 
@@ -38,24 +38,30 @@ export function Crest({ initial, className = '' }: { initial: string; className?
 }
 
 /**
- * The welcome screen: crest, the name, a verse or quote, and a button to go in. On unless the
- * owner turns it off in Settings. The app loads behind it, so Continue is instant.
+ * The welcome screen: crest, name and year. On unless the owner turns it off in Settings. It
+ * holds for a moment, then hands off to the app (which loads behind it); a tap skips the wait.
  */
+/** How long the welcome screen holds, matching the boot screen. */
+const HOLD_MS = 1500;
+
 export function Splash() {
   const settings = useMe().data?.settings.splash;
   const [open, setOpen] = useState(false);
-  const pool = useMemo(() => (settings ? splashPool(settings) : []), [settings]);
-  const [line, setLine] = useState<ReturnType<typeof drawAndSave>>(null);
 
   useEffect(() => {
     if (handled || !settings) return;
     handled = true;
     if (!settings.enabled) return;
-    setLine(drawAndSave(pool));
     setOpen(true);
-  }, [settings, pool]);
+  }, [settings]);
 
-  if (!open || !line || !settings) return null;
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => setOpen(false), HOLD_MS);
+    return () => clearTimeout(t);
+  }, [open]);
+
+  if (!open || !settings) return null;
   const name = settings.name.trim() || SPLASH_DEFAULT_NAME;
   const est = settings.est.trim() || BRAND_EST;
   return (
@@ -63,6 +69,7 @@ export function Splash() {
       role="dialog"
       aria-modal="true"
       aria-label={name}
+      onClick={() => setOpen(false)}
       // The same box and group as the boot screen in index.html, so handing off from it does not jump.
       style={{ paddingBottom: 'calc(var(--splash-lift, 0px) * 2)' }}
       className="fixed inset-0 z-[60] grid grid-rows-[1fr_auto_1fr] overflow-y-auto bg-banner px-8 text-banner-ink"
@@ -80,22 +87,7 @@ export function Splash() {
           </p>
         )}
       </div>
-      <div className="flex flex-col items-center justify-between gap-8 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        <figure className="flex max-w-md flex-col items-center gap-4 text-center">
-          <blockquote className="font-serif text-2xl leading-snug italic">{line.text}</blockquote>
-          <figcaption className="type-caption tracking-wide text-banner-ink/75">
-            {line.cite}
-          </figcaption>
-        </figure>
-        <button
-          type="button"
-          autoFocus
-          onClick={() => setOpen(false)}
-          className="min-h-12 w-full max-w-xs rounded-button border border-gold px-6 type-body font-medium text-banner-ink active:bg-white/10"
-        >
-          Continue
-        </button>
-      </div>
+      <div />
     </div>
   );
 }
