@@ -3,6 +3,7 @@ import type { DashboardTile } from '@rise/shared/schemas';
 import { api } from '../lib/api';
 import {
   applySection,
+  PANEL_CAP,
   PANEL_LABELS,
   sectionRows,
   TILE_LABELS,
@@ -71,6 +72,7 @@ function SectionList({
               <Toggle
                 label={label(tile)}
                 on={shown.has(tile)}
+                disabled={section === 'panel' && !shown.has(tile) && shown.size >= PANEL_CAP}
                 onChange={(on) =>
                   commit(all, new Set(on ? [...shown, tile] : [...shown].filter((t) => t !== tile)))
                 }
@@ -102,7 +104,7 @@ export function CustomizeDashboard({ open, onClose }: { open: boolean; onClose: 
       <SectionList heading="Top" note="Full-width tiles" section="top" {...common} />
       <SectionList
         heading="Bottom panel"
-        note="Tabs in the panel. All off hides the panel."
+        note={`Up to ${PANEL_CAP} tabs. All off hides the panel.`}
         section="panel"
         {...common}
       />

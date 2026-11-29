@@ -43,7 +43,7 @@ describe('phone sections', () => {
     const top = sectionRows([...all], 'top', true);
     expect(top.all.slice(0, 5)).toEqual(['review', 'surplus', 'overBudget', 'budget', 'accounts']);
     const panel = sectionRows([...all], 'panel', true);
-    expect(panel.all).toEqual(['spending', 'savings', 'mortgageYear', 'retirement']);
+    expect(panel.all).toEqual(['spending', 'savings', 'mortgageYear', 'retirement', 'debt']);
   });
   it('shows everything on the phone until customized', () => {
     expect(sectionRows(null, 'top', true).shown.size).toBe(5);

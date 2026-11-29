@@ -6,7 +6,13 @@ import { transitionClick } from '../lib/transition';
 import { surplusTone } from '../lib/surplus';
 import { SummaryCard } from '../routes/Budget';
 import { AccountsPicker } from './AccountsPicker';
-import { GoalsPanel, MortgagePanel, RetirementPanel, useDashboardAccounts } from './DashboardTiles';
+import {
+  DebtPanel,
+  GoalsPanel,
+  MortgagePanel,
+  RetirementPanel,
+  useDashboardAccounts,
+} from './DashboardTiles';
 import { SpendingPanel } from './SpendingSection';
 import { MoneyText } from './primitives/MoneyText';
 import { Skeleton } from './primitives/Skeleton';
@@ -18,19 +24,25 @@ const ACCOUNTS_CAP_ROOMY = 5;
 /** Below this window height the health panel hides and page 1 is just the month. */
 const PANEL_MIN_HEIGHT = 700;
 
-export type PanelId = 'spending' | 'goals' | 'mortgage' | 'retirement';
+export type PanelId = 'spending' | 'goals' | 'mortgage' | 'retirement' | 'debt';
 const PANELS: { id: PanelId; label: string }[] = [
   { id: 'spending', label: 'Spending' },
   { id: 'goals', label: 'Goals' },
   { id: 'mortgage', label: 'Mortgage' },
   { id: 'retirement', label: 'Retire' },
+  { id: 'debt', label: 'Debt' },
 ];
+/** Most tabs shown at once. */
+const TAB_CAP = 4;
+/** The panel takes this share of the room under Accounts. */
+const PANEL_SHARE = 85;
 /** Where tapping a tab's content goes: the full version of what the panel summarises. */
 const PANEL_TO: Record<PanelId, string> = {
   spending: '/budget',
   goals: '/financial-health/savings',
   mortgage: '/financial-health/mortgage',
   retirement: '/financial-health/retirement',
+  debt: '/financial-health/debt',
 };
 const TAB_KEY = 'rise.dashboard.healthTab';
 
@@ -248,8 +260,8 @@ function HealthPanel(props: {
   elapsedDays: number;
 }) {
   const navigate = useNavigate();
-  const tabs = props.panels.flatMap((id) => PANELS.filter((x) => x.id === id));
-  const [picked, setPicked] = useState<PanelId>(() => savedTab(props.panels));
+  const tabs = props.panels.slice(0, TAB_CAP).flatMap((id) => PANELS.filter((x) => x.id === id));
+  const [picked, setPicked] = useState<PanelId>(() => savedTab(props.panels.slice(0, TAB_CAP)));
   const active = tabs.some((t) => t.id === picked) ? picked : (tabs[0]?.id as PanelId);
   const to = PANEL_TO[active];
   const pick = (id: PanelId) => {
@@ -261,11 +273,9 @@ function HealthPanel(props: {
     }
   };
   return (
-    <section className="flex min-h-40 flex-1 flex-col gap-0.5">
-      {/* Title row: the tabs sit between the title and the link so the card is all chart. */}
-      <div className="flex min-h-7 items-center justify-between gap-1">
-        <h2 className="type-label text-[11px] tracking-normal text-ink-muted">Health</h2>
-        <div role="tablist" aria-label="Financial health" className="flex gap-0.5">
+    <div className="flex min-h-40 flex-1 flex-col">
+      <section className="flex min-h-0 flex-col gap-1" style={{ flex: `${PANEL_SHARE} 1 0%` }}>
+        <div role="tablist" aria-label="Financial health" className="flex gap-1">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -273,39 +283,34 @@ function HealthPanel(props: {
               role="tab"
               aria-selected={t.id === active}
               onClick={() => pick(t.id)}
-              className={`relative inline-flex h-7 min-w-11 items-center justify-center rounded-full px-1.5 text-[11px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
+              className={`relative inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded-full px-1.5 text-[12px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        <Link
-          to={to}
-          onClick={transitionClick(navigate, to)}
-          className="-mr-1 flex min-h-6 items-center px-1 type-label text-[11px] tracking-normal whitespace-nowrap text-ink-muted active:text-ink"
-        >
-          Full view ›
-        </Link>
-      </div>
-      <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3`}>
-        <Link
-          to={to}
-          onClick={transitionClick(navigate, to)}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {active === 'spending' && (
-            <SpendingPanel
-              month={props.month}
-              spentCents={props.spentCents}
-              elapsedDays={props.elapsedDays}
-            />
-          )}
-          {active === 'goals' && <GoalsPanel />}
-          {active === 'mortgage' && <MortgagePanel />}
-          {active === 'retirement' && <RetirementPanel />}
-        </Link>
-      </div>
-    </section>
+        <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3`}>
+          <Link
+            to={to}
+            onClick={transitionClick(navigate, to)}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            {active === 'spending' && (
+              <SpendingPanel
+                month={props.month}
+                spentCents={props.spentCents}
+                elapsedDays={props.elapsedDays}
+              />
+            )}
+            {active === 'goals' && <GoalsPanel />}
+            {active === 'mortgage' && <MortgagePanel />}
+            {active === 'retirement' && <RetirementPanel />}
+            {active === 'debt' && <DebtPanel />}
+          </Link>
+        </div>
+      </section>
+      <div style={{ flex: `${100 - PANEL_SHARE} 1 0%` }} />
+    </div>
   );
 }
 

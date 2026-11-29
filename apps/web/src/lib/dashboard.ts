@@ -58,7 +58,12 @@ export const PANEL_TILES: readonly DashboardTile[] = [
   'savings',
   'mortgageYear',
   'retirement',
+  'debt',
 ];
+/** Most tabs the panel shows at once; the rest stay in Customize. */
+export const PANEL_CAP = 4;
+/** The tabs shown until the owner picks their own. */
+const PANEL_DEFAULT: readonly DashboardTile[] = PANEL_TILES.slice(0, PANEL_CAP);
 /** Everything else lives on the desktop list only. */
 export const MORE_TILES: readonly DashboardTile[] = DASHBOARD_TILES.filter(
   (t) => !TOP_TILES.includes(t) && !PANEL_TILES.includes(t),
@@ -75,10 +80,11 @@ export const PANEL_LABELS: Partial<Record<DashboardTile, string>> = {
   savings: 'Savings goals',
   mortgageYear: 'Mortgage',
   retirement: 'Retirement',
+  debt: 'Debt payoff',
 };
 
 /** Until customized the phone shows every block and every tab. */
-const PHONE_DEFAULT: readonly DashboardTile[] = [...TOP_TILES, ...PANEL_TILES];
+const PHONE_DEFAULT: readonly DashboardTile[] = [...TOP_TILES, ...PANEL_DEFAULT];
 
 /**
  * The shown tiles, in order, as this device reads them. Never customized: the device's stock
