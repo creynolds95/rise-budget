@@ -18,9 +18,8 @@ import { MoneyText } from './primitives/MoneyText';
 import { Skeleton } from './primitives/Skeleton';
 
 const OVER_CAP = 3;
-const ACCOUNTS_CAP = 3;
-/** With nothing over budget the freed room goes to Accounts. */
-const ACCOUNTS_CAP_ROOMY = 5;
+/** Every account marked to show appears, up to this many. */
+const ACCOUNTS_CAP = 8;
 /** Below this window height the health panel hides and page 1 is just the month. */
 const PANEL_MIN_HEIGHT = 700;
 
@@ -340,8 +339,6 @@ export function OneScreenDashboard(props: {
   // With no panel under them the blocks take its room.
   const cap = (n: number, extra: number) => (hasPanel ? n : n + extra);
   const hasNotes = props.notes != null && props.notes !== false;
-  const baseRows = showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY;
-  const rows = hasPanel ? baseRows : baseRows + 3;
   return (
     <div className="dash-compact flex flex-col" style={height ? { height } : undefined}>
       <div className="h-full w-full overflow-y-auto">
@@ -405,7 +402,7 @@ export function OneScreenDashboard(props: {
                     />
                   ) : null;
                 case 'accounts':
-                  return <Accounts key={id} cap={rows} />;
+                  return <Accounts key={id} cap={ACCOUNTS_CAP} />;
               }
             })}
           </div>
