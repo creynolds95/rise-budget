@@ -22,6 +22,7 @@ import {
   FollowRule,
   RetirementPlan,
   SavingsPlan,
+  SplashSettings,
   SyncTimes,
 } from './entities';
 
@@ -100,6 +101,7 @@ export const PatchSettingsBody = z.object({
       lifeNotes: z.array(LifeNote).max(12).optional(),
     })
     .optional(),
+  splash: SplashSettings.optional(),
 });
 
 /** A push service only ever speaks https. */

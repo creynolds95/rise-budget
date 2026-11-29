@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { LockGate } from './components/LockGate';
+import { Splash } from './components/Splash';
 import { OfflineBar } from './components/OfflineBar';
 import { Shell } from './components/Shell';
 import { Skeleton } from './components/primitives/Skeleton';
@@ -100,6 +101,7 @@ export function App() {
   }
   return (
     <LockGate>
+      <Splash />
       <BadgeKeeper />
       <PlanningPreload />
       <OfflineBar />

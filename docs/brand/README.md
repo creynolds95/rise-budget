@@ -6,5 +6,5 @@ Fraunces R under a gold loaf scored along the top: dough rising before it bakes,
 - `rise-icon-maskable.svg` — mark scaled to the maskable safe zone.
 - `rise-icon-1024.png` — App Store / marketing size.
 
-Colours: `--banner` #263A2E ground, `--gold` #B8862A dome, `--canvas` #FAFAF7 letter.
+Colours: `--banner` #203B2D ground, `--gold` #B5945B dome, `--canvas` #FAFAF7 letter.
 Exports in `apps/web/public/` are rendered from these SVGs.

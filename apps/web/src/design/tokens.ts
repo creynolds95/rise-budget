@@ -13,13 +13,13 @@ export const color = {
   sage600: '#3E7C57',
   sage300: '#A6C0AE',
   sage100: '#EAF1EC',
-  gold: '#B8862A',
-  goldText: '#7A5A12',
+  gold: '#B5945B',
+  goldText: '#7A5F2F',
   gold100: '#F7DEAA',
-  clay: '#9A3B26',
+  clay: '#9A4A3B',
   clay100: '#F6E7E1',
   /** Clay for text on the clay-100 tint, where `clay` itself falls short of AA. */
-  clayText: '#8F3622',
+  clayText: '#8A4234',
 } as const;
 
 export type ColorToken = keyof typeof color;
@@ -40,8 +40,8 @@ export const colorDark: Record<ColorToken, string> = {
   sage600: '#6FA886',
   sage300: '#345140',
   sage100: '#1D2A21',
-  gold: '#D9A94A',
-  goldText: '#E0BE72',
+  gold: '#B5945B',
+  goldText: '#D6BC8A',
   gold100: '#2E2712',
   clay: '#D98A6C',
   clay100: '#3A211A',

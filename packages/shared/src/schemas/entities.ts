@@ -324,6 +324,35 @@ export const SyncTimes = z
   .max(SYNC_TIMES_MAX)
   .refine((t) => new Set(t).size === t.length, 'Pick each time once');
 
+/** One verse or quote the owner added for the splash screen. */
+export const SplashScripture = z.object({
+  ref: z.string().trim().min(1).max(60),
+  text: z.string().trim().min(1).max(600),
+});
+export type SplashScripture = z.infer<typeof SplashScripture>;
+export const SplashQuote = z.object({
+  text: z.string().trim().min(1).max(600),
+  author: z.string().trim().min(1).max(60),
+  source: z.string().trim().max(120).default(''),
+});
+export type SplashQuote = z.infer<typeof SplashQuote>;
+
+/** The welcome screen shown once each time the app opens. Off until the owner turns it on. */
+export const SplashSettings = z.object({
+  enabled: z.boolean().default(false),
+  /** Shown on the screen; its first letter is the crest's initial. Empty means "Reserve". */
+  name: z.string().trim().max(40).default(''),
+  scripture: z.array(SplashScripture).max(200).default([]),
+  quotes: z.array(SplashQuote).max(200).default([]),
+});
+export type SplashSettings = z.infer<typeof SplashSettings>;
+export const SPLASH_DEFAULTS: SplashSettings = {
+  enabled: false,
+  name: '',
+  scripture: [],
+  quotes: [],
+};
+
 export const UserSettings = z.object({
   syncTimes: SyncTimes.default(SYNC_TIMES_DEFAULT),
   appLock: AppLock.default('off'),
@@ -369,6 +398,7 @@ export const UserSettings = z.object({
       lifeNotes: z.array(LifeNote).max(12).default([]),
     })
     .default({ zip: '', lifeNotes: [] }),
+  splash: SplashSettings.default(SPLASH_DEFAULTS),
 });
 export type UserSettings = z.infer<typeof UserSettings>;
 
