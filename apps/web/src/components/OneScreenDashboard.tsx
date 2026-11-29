@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { PeriodResponse } from '../lib/types';
 import { SCROLLER_ID } from '../lib/scroller';
@@ -12,18 +12,19 @@ import { MoneyText } from './primitives/MoneyText';
 import { Skeleton } from './primitives/Skeleton';
 
 const OVER_CAP = 3;
-const ACCOUNTS_CAP = 5;
-const PANEL_KEY = 'rise-dash-panel';
+const ACCOUNTS_CAP = 4;
+/** With nothing over budget the freed room goes to Accounts. */
+const ACCOUNTS_CAP_ROOMY = 6;
 
 export type PanelId = 'spending' | 'goals' | 'mortgage' | 'retirement';
 const PANELS: { id: PanelId; label: string }[] = [
   { id: 'spending', label: 'Spending' },
   { id: 'goals', label: 'Goals' },
   { id: 'mortgage', label: 'Mortgage' },
-  { id: 'retirement', label: 'Retire' },
+  { id: 'retirement', label: 'Retirement' },
 ];
 
-/** The height of the scrolling area, so the page can be exactly one screen tall. */
+/** The height of the scrolling area, so the pages can be exactly one screen tall. */
 function useScrollerHeight(): number | undefined {
   const [h, setH] = useState<number>();
   useEffect(() => {
@@ -39,7 +40,30 @@ function useScrollerHeight(): number | undefined {
 }
 
 const card = 'rounded-card bg-surface shadow-soft';
-const label = 'type-label text-ink-muted';
+const title = 'type-label text-ink-muted';
+
+/** A small title above its tile. */
+function Block({
+  name,
+  action,
+  children,
+  className = '',
+}: {
+  name: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`flex flex-col gap-0.5 ${className}`}>
+      <div className="flex min-h-5 items-center justify-between">
+        <h2 className={title}>{name}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 function Surplus({
   cents,
@@ -52,22 +76,21 @@ function Surplus({
 }) {
   const navigate = useNavigate();
   return (
-    <Link
-      to="/cash-to-payday"
-      onClick={transitionClick(navigate, '/cash-to-payday')}
-      className={`${card} block px-4 py-2 active:bg-sage-100`}
-    >
-      <span className="flex items-center justify-between gap-3">
-        <span className={label}>Surplus</span>
+    <Block name="Surplus">
+      <Link
+        to="/cash-to-payday"
+        onClick={transitionClick(navigate, '/cash-to-payday')}
+        className={`${card} block px-4 py-2 active:bg-sage-100`}
+      >
         {!loaded ? (
-          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-9 w-32" />
         ) : noSchedule ? (
           <span className="type-body text-ink-muted">Confirm your pay dates</span>
         ) : (
           <MoneyText cents={cents} tone={surplusTone(cents)} className="money-lg" whole />
         )}
-      </span>
-    </Link>
+      </Link>
+    </Block>
   );
 }
 
@@ -96,163 +119,163 @@ function Over({
   month: string;
 }) {
   const navigate = useNavigate();
-  const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, OVER_CAP);
+  const shown = items.slice(0, OVER_CAP);
+  const rest = items.length - shown.length;
   return (
-    <section className={`${card} border-l-4 border-clay px-4 py-1.5`}>
-      <h2 className={label}>Over budget · {items.length}</h2>
-      {shown.map((i) => {
-        const to = `/budget/${i.categoryId}?m=${month}`;
-        const c = names.get(i.categoryId);
-        return (
+    <Block name="Over budget">
+      <div className={`${card} border-l-4 border-clay px-4 py-1`}>
+        {shown.map((i) => {
+          const to = `/budget/${i.categoryId}?m=${month}`;
+          const c = names.get(i.categoryId);
+          return (
+            <Link
+              key={i.categoryId}
+              to={to}
+              onClick={transitionClick(navigate, to)}
+              className="flex min-h-8 items-center justify-between gap-3 border-b border-hairline last:border-b-0 active:bg-sage-100"
+            >
+              <span className="min-w-0 truncate">
+                {c?.emoji ? `${c.emoji} ` : ''}
+                {c?.name ?? 'Category'}
+              </span>
+              <MoneyText cents={i.remainingCents} tone="over" whole className="font-semibold" />
+            </Link>
+          );
+        })}
+        {rest > 0 && (
           <Link
-            key={i.categoryId}
-            to={to}
-            onClick={transitionClick(navigate, to)}
-            className="flex min-h-6 items-center justify-between gap-3 active:bg-sage-100"
+            to="/budget"
+            onClick={transitionClick(navigate, '/budget')}
+            className="flex min-h-6 items-center justify-center type-caption text-ink-muted active:text-ink"
           >
-            <span className="min-w-0 truncate">
-              {c?.emoji ? `${c.emoji} ` : ''}
-              {c?.name ?? 'Category'}
-            </span>
-            <MoneyText cents={i.remainingCents} tone="over" className="font-semibold" />
+            +{rest} more
           </Link>
-        );
-      })}
-      {items.length > OVER_CAP && (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-          className="flex min-h-6 w-full items-center justify-center type-caption text-ink-muted active:text-ink"
-        >
-          {all ? 'Show less' : `Show ${items.length - OVER_CAP} more`}
-        </button>
-      )}
-    </section>
-  );
-}
-
-function Accounts() {
-  const { ready, picked, shown } = useDashboardAccounts();
-  const [all, setAll] = useState(false);
-  const [picking, setPicking] = useState(false);
-  const list = all ? shown : shown.slice(0, ACCOUNTS_CAP);
-  return (
-    <section className={`${card} px-4 py-1.5`}>
-      <div className="flex items-center justify-between">
-        <h2 className={label}>Accounts</h2>
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="-mr-2 min-h-6 px-2 type-caption text-ink-muted active:text-ink"
-        >
-          Edit
-        </button>
+        )}
       </div>
-      {!ready ? (
-        <Skeleton className="my-1 h-16 w-full" />
-      ) : shown.length === 0 ? (
-        <p className="text-ink-muted">No accounts</p>
-      ) : (
-        list.map((a) => (
-          <Link
-            key={a.id}
-            to={`/accounts/${a.id}`}
-            className="flex min-h-6 items-center justify-between gap-3 active:bg-sage-100"
-          >
-            <span className="min-w-0 truncate">{a.name}</span>
-            <MoneyText
-              cents={a.balanceCents}
-              tone={a.balanceCents > 0 ? 'in' : a.balanceCents < 0 ? 'over' : 'ink'}
-              className="shrink-0"
-            />
-          </Link>
-        ))
-      )}
-      {shown.length > ACCOUNTS_CAP && (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-          className="flex min-h-6 w-full items-center justify-center type-caption text-ink-muted active:text-ink"
-        >
-          {all ? 'Show less' : `Show ${shown.length - ACCOUNTS_CAP} more`}
-        </button>
-      )}
-      <AccountsPicker open={picking} onClose={() => setPicking(false)} selectedIds={picked} />
-    </section>
+    </Block>
   );
 }
 
-function readPanel(): PanelId | null {
-  try {
-    const v = localStorage.getItem(PANEL_KEY);
-    return PANELS.some((p) => p.id === v) ? (v as PanelId) : null;
-  } catch {
-    return null;
-  }
+function Accounts({ cap }: { cap: number }) {
+  const navigate = useNavigate();
+  const { ready, picked, shown } = useDashboardAccounts();
+  const [picking, setPicking] = useState(false);
+  const list = shown.slice(0, cap);
+  return (
+    <Block
+      name="Accounts"
+      action={
+        <span className="-mr-2 flex items-center">
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className="min-h-6 px-2 type-label text-ink-muted active:text-ink"
+          >
+            Edit
+          </button>
+          <Link
+            to="/accounts"
+            onClick={transitionClick(navigate, '/accounts')}
+            className="min-h-6 px-2 type-label text-ink-muted active:text-ink"
+          >
+            See all ›
+          </Link>
+        </span>
+      }
+    >
+      <div className={`${card} px-4 py-0.5`}>
+        {!ready ? (
+          <Skeleton className="my-1 h-16 w-full" />
+        ) : shown.length === 0 ? (
+          <p className="py-1 text-ink-muted">No accounts</p>
+        ) : (
+          list.map((a) => (
+            <Link
+              key={a.id}
+              to={`/accounts/${a.id}`}
+              className="flex min-h-8 items-center justify-between gap-3 border-b border-hairline last:border-b-0 active:bg-sage-100"
+            >
+              <span className="min-w-0 truncate">{a.name}</span>
+              <MoneyText
+                cents={a.balanceCents}
+                whole
+                tone={a.balanceCents > 0 ? 'in' : a.balanceCents < 0 ? 'over' : 'ink'}
+                className="shrink-0"
+              />
+            </Link>
+          ))
+        )}
+      </div>
+      <AccountsPicker open={picking} onClose={() => setPicking(false)} selectedIds={picked} />
+    </Block>
+  );
 }
 
-/** Spending, Goals, Mortgage and Retirement behind one switcher, filling the leftover height. */
-function BottomPanel({
-  panels,
-  month,
-  spentCents,
-  elapsedDays,
-}: {
+/** Page 2: Spending, Goals, Mortgage and Retirement, each filling an equal share of the screen. */
+function HealthPage(props: {
   panels: PanelId[];
   month: string;
   spentCents: number;
   elapsedDays: number;
 }) {
-  const [picked, setPicked] = useState<PanelId | null>(readPanel);
-  const current = picked && panels.includes(picked) ? picked : (panels[0] as PanelId);
-  const pick = (id: PanelId) => {
-    setPicked(id);
-    try {
-      localStorage.setItem(PANEL_KEY, id);
-    } catch {
-      /* storage blocked: the choice just lasts this visit */
-    }
-  };
   return (
-    <section className={`${card} flex flex-1 flex-col p-3`}>
-      <div role="tablist" aria-label="Dashboard panel" className="flex gap-1">
-        {PANELS.filter((p) => panels.includes(p.id)).map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="tab"
-            aria-selected={p.id === current}
-            onClick={() => pick(p.id)}
-            className={`min-h-8 rounded-full px-3 type-caption ${
-              p.id === current ? 'bg-sage-700 text-surface' : 'bg-canvas text-ink-muted'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <div className="mt-2 flex min-h-0 flex-1 flex-col">
-        {current === 'spending' && (
-          <SpendingPanel month={month} spentCents={spentCents} elapsedDays={elapsedDays} />
-        )}
-        {current === 'goals' && <GoalsPanel />}
-        {current === 'mortgage' && <MortgagePanel />}
-        {current === 'retirement' && <RetirementPanel />}
-      </div>
-    </section>
+    <div className="gutter mx-auto flex h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
+      {PANELS.filter((x) => props.panels.includes(x.id)).map((x) => (
+        <Block
+          key={x.id}
+          name={x.label}
+          className={x.id === 'goals' ? 'flex-none' : 'min-h-40 flex-1'}
+        >
+          <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden p-3`}>
+            {x.id === 'spending' && (
+              <SpendingPanel
+                month={props.month}
+                spentCents={props.spentCents}
+                elapsedDays={props.elapsedDays}
+              />
+            )}
+            {x.id === 'goals' && <GoalsPanel />}
+            {x.id === 'mortgage' && <MortgagePanel />}
+            {x.id === 'retirement' && <RetirementPanel />}
+          </div>
+        </Block>
+      ))}
+    </div>
+  );
+}
+
+function Dots({ page, count, go }: { page: number; count: number; go: (i: number) => void }) {
+  if (count < 2) return null;
+  return (
+    <div
+      className="flex justify-center gap-2 pt-1 pb-1.5"
+      role="tablist"
+      aria-label="Dashboard page"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <button
+          key={i}
+          type="button"
+          role="tab"
+          aria-selected={i === page}
+          aria-label={`Page ${i + 1}`}
+          onClick={() => go(i)}
+          className="flex size-4 items-center justify-center"
+        >
+          <span className={`size-1.5 rounded-full ${i === page ? 'bg-sage-700' : 'bg-hairline'}`} />
+        </button>
+      ))}
+    </div>
   );
 }
 
 /**
- * The phone Dashboard: Surplus, the review call to action, Budget, Over budget, Accounts, and a
- * panel that takes whatever height is left, so the page fits one screen with no gap at the bottom.
- * A short phone scrolls instead (the panel keeps a minimum height).
+ * The phone Dashboard, two swipeable pages. Page 1 fits one screen with no scroll: Surplus, the
+ * review call to action, Budget, Over budget (only when something is over) and Accounts. Page 2
+ * holds Spending, Goals, Mortgage and Retirement. A very short phone scrolls within a page.
  */
 export function OneScreenDashboard(props: {
-  /** Which fixed blocks to show (Customize); the panel shows the segments listed. */
+  /** Which fixed blocks to show (Customize); the panels list what page 2 holds. */
   show: { surplus: boolean; review: boolean; budget: boolean; over: boolean; accounts: boolean };
   panels: PanelId[];
   notes: ReactNode;
@@ -267,57 +290,82 @@ export function OneScreenDashboard(props: {
 }) {
   const height = useScrollerHeight();
   const { show, period: p } = props;
+  const pager = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0);
+  const showOver = show.over && props.over.length > 0;
+  const pages = props.panels.length > 0 ? 2 : 1;
+  const go = (i: number) => {
+    const el = pager.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  const hasNotes = props.notes != null && props.notes !== false;
   return (
-    <div
-      className="gutter mx-auto flex max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5"
-      style={height ? { minHeight: height } : undefined}
-    >
-      {props.notes}
-      {show.surplus && (
-        <Surplus
-          cents={props.surplus.cents}
-          loaded={props.surplus.loaded}
-          noSchedule={props.surplus.noSchedule}
-        />
-      )}
-      {show.review && (props.reviewCount > 0 || props.surplusReviewCount > 0) && (
-        <ReviewBar
-          to={props.reviewCount > 0 ? '/review' : '/cash-to-payday#review'}
-          text={
-            <>
-              {props.reviewCount > 0 && (
-                <>
-                  <span className="money">{props.reviewCount}</span> new{' '}
-                  {props.reviewCount === 1 ? 'transaction' : 'transactions'}
-                </>
-              )}
-              {props.reviewCount > 0 && props.surplusReviewCount > 0 && ' · '}
-              {props.surplusReviewCount > 0 && (
-                <>
-                  <span className="money">{props.surplusReviewCount}</span> in Surplus
-                </>
-              )}
-            </>
-          }
-        />
-      )}
-      {show.budget && (
-        <section>
-          <SummaryCard compact p={p} expenseCarriedCents={props.expenseCarriedCents} to="/budget" />
-        </section>
-      )}
-      {show.over && props.over.length > 0 && (
-        <Over items={props.over} names={props.names} month={props.month} />
-      )}
-      {show.accounts && <Accounts />}
-      {props.panels.length > 0 && (
-        <BottomPanel
-          panels={props.panels}
-          month={props.month}
-          spentCents={p.totals.spentCents}
-          elapsedDays={p.pace.elapsedDays}
-        />
-      )}
+    <div className="flex flex-col" style={height ? { height } : undefined}>
+      <div
+        ref={pager}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setPage(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+        }}
+        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <div className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto">
+          <div className="gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
+            {hasNotes && props.notes}
+            {show.surplus && (
+              <Surplus
+                cents={props.surplus.cents}
+                loaded={props.surplus.loaded}
+                noSchedule={props.surplus.noSchedule}
+              />
+            )}
+            {show.review && (props.reviewCount > 0 || props.surplusReviewCount > 0) && (
+              <ReviewBar
+                to={props.reviewCount > 0 ? '/review' : '/cash-to-payday#review'}
+                text={
+                  <>
+                    {props.reviewCount > 0 && (
+                      <>
+                        <span className="money">{props.reviewCount}</span> new{' '}
+                        {props.reviewCount === 1 ? 'transaction' : 'transactions'}
+                      </>
+                    )}
+                    {props.reviewCount > 0 && props.surplusReviewCount > 0 && ' · '}
+                    {props.surplusReviewCount > 0 && (
+                      <>
+                        <span className="money">{props.surplusReviewCount}</span> in Surplus
+                      </>
+                    )}
+                  </>
+                }
+              />
+            )}
+            {show.budget && (
+              <Block name="Budget">
+                <SummaryCard
+                  compact
+                  p={p}
+                  expenseCarriedCents={props.expenseCarriedCents}
+                  to="/budget"
+                />
+              </Block>
+            )}
+            {showOver && <Over items={props.over} names={props.names} month={props.month} />}
+            {show.accounts && <Accounts cap={showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY} />}
+          </div>
+        </div>
+        {pages > 1 && (
+          <div className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto">
+            <HealthPage
+              panels={props.panels}
+              month={props.month}
+              spentCents={p.totals.spentCents}
+              elapsedDays={p.pace.elapsedDays}
+            />
+          </div>
+        )}
+      </div>
+      <Dots page={page} count={pages} go={go} />
     </div>
   );
 }
