@@ -180,6 +180,22 @@ Turn it off any time in Settings, which deletes the link.
 The deploy job swaps the last two into `wrangler.toml` and GitHub masks them in logs.
 Actions on a private repo use paid minutes once the free allowance runs out.
 
+### Your own name and icon (optional)
+
+By default the app is "Rise" with a neutral crest. To put your name and initial on the installed
+app (home-screen name, icons, favicon, boot and welcome screens), set two repository **variables**
+(Settings → Secrets and variables → Actions → Variables, not secrets):
+
+| Variable | Example |
+|---|---|
+| `APP_NAME` | `Acme Reserve` |
+| `APP_INITIAL` | `A` (optional; defaults to the first letter of the name) |
+
+The build generates the icons from them into a git-ignored folder, so nothing personal is committed.
+For a local build, set the same two as environment variables before `pnpm --filter @rise/web build`.
+iOS caches home-screen icons: remove the app from the Home Screen and add it again to see a new one.
+The welcome screen's Name field in Settings still overrides the name.
+
 Never create your user (step 5) from Actions: in a public repo the log would expose your
 passkey-registration link.
 

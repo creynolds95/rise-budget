@@ -39,7 +39,12 @@ jobs:
         env:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           RISE_HOST: ${{ secrets.RISE_HOST }}
+      # The owner's name and initial are repository variables (not secrets, not in the repo);
+      # unset, the build keeps the neutral crest. See docs/SETUP.md.
       - run: pnpm --filter @rise/web build
+        env:
+          APP_NAME: ${{ vars.APP_NAME }}
+          APP_INITIAL: ${{ vars.APP_INITIAL }}
       # Even listing applied migrations costs D1 reads, and fails outright once the free daily
       # cap is spent — which used to block releases that had no schema change at all. So only
       # touch D1 when a migration changed since the last deploy that went live (a failed deploy

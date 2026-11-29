@@ -1,3 +1,4 @@
+import { APP_TITLE } from '../lib/brand';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/primitives/Button';
@@ -29,7 +30,7 @@ export function Login() {
 
   return (
     <div className="gutter mx-auto flex min-h-dvh max-w-sm flex-col justify-center">
-      <h1 className="font-serif text-5xl tracking-tight text-sage-700">Rise</h1>
+      <h1 className="font-serif text-5xl tracking-tight text-sage-700">{APP_TITLE}</h1>
       {mode === 'passkey' ? (
         <div className="mt-12 flex flex-col gap-3">
           <Button disabled={busy} onClick={() => run(auth.signInWithPasskey)}>
@@ -105,7 +106,7 @@ export function Register() {
   const [busy, setBusy] = useState(false);
   return (
     <div className="gutter mx-auto flex min-h-dvh max-w-sm flex-col justify-center">
-      <h1 className="font-serif text-5xl tracking-tight text-sage-700">Rise</h1>
+      <h1 className="font-serif text-5xl tracking-tight text-sage-700">{APP_TITLE}</h1>
       {invite && (
         <label className="mt-12 flex flex-col gap-1">
           <span className="type-label text-ink-muted">Your name</span>

@@ -1,3 +1,4 @@
+import { APP_TITLE } from '../lib/brand';
 import { useTabRootTrap } from '../lib/gestures';
 import { BackLink } from './BackLink';
 import { Floater } from './Floater';
@@ -131,7 +132,9 @@ export function Shell() {
           a long session. */}
         <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-72 lg:flex-col lg:justify-between lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-hairline lg:bg-surface lg:px-4 lg:py-6">
           <div className="flex flex-col gap-7">
-            <span className="px-3 font-serif text-xl tracking-tight text-sage-700">Rise</span>
+            <span className="px-3 font-serif text-xl tracking-tight text-sage-700">
+              {APP_TITLE}
+            </span>
             <nav aria-label="Tabs" className="flex flex-col gap-0.5">
               {TABS.map((t) => (
                 <NavLink
@@ -214,7 +217,7 @@ export function Shell() {
                     ? 'Settings'
                     : location.pathname === '/financial-health'
                       ? 'Financial health'
-                      : 'Rise')}
+                      : APP_TITLE)}
               </span>
             </div>
             <div className="-mr-2 flex items-center">{actions}</div>

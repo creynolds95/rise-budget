@@ -52,3 +52,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# generated per-install icons (scripts/brand.mjs)
+.brand-public/

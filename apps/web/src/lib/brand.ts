@@ -1,0 +1,9 @@
+/**
+ * The install's identity from build-time config (APP_NAME / APP_INITIAL, see scripts/brand.mjs).
+ * Empty for a neutral build, which keeps "Rise" in the chrome and "Reserve" on the welcome screen.
+ */
+export const BRAND_NAME: string = typeof __APP_NAME__ === 'string' ? __APP_NAME__ : '';
+export const BRAND_INITIAL: string = typeof __APP_INITIAL__ === 'string' ? __APP_INITIAL__ : '';
+
+/** The app's name in the chrome (sidebar, login, title bar fallback). */
+export const APP_TITLE = BRAND_NAME || 'Rise';
