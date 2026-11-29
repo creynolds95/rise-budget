@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TILES, tileOrder } from './dashboard';
+import { applySection, DEFAULT_TILES, sectionRows, tileOrder } from './dashboard';
 
 describe('dashboard tiles', () => {
   it('keeps the stock layout until customized, new tiles hidden', () => {
@@ -23,5 +23,93 @@ describe('accounts tile', () => {
     const { all, shown } = tileOrder(null);
     expect(all).toContain('accounts');
     expect(shown.has('accounts')).toBe(false);
+  });
+});
+
+describe('phone sections', () => {
+  const all = [
+    'review',
+    'surplus',
+    'overBudget',
+    'spending',
+    'savings',
+    'mortgageYear',
+    'retirement',
+    'budget',
+    'accounts',
+    'netWorth',
+  ] as const;
+  it('splits the saved list into top and bottom panel, keeping order', () => {
+    const top = sectionRows([...all], 'top', true);
+    expect(top.all.slice(0, 5)).toEqual(['review', 'surplus', 'overBudget', 'budget', 'accounts']);
+    const panel = sectionRows([...all], 'panel', true);
+    expect(panel.all).toEqual(['spending', 'savings', 'mortgageYear', 'retirement']);
+  });
+  it('shows everything on the phone until customized', () => {
+    expect(sectionRows(null, 'top', true).shown.size).toBe(5);
+    expect(sectionRows(null, 'panel', true).shown.size).toBe(4);
+  });
+  it('reorders one section without moving the others', () => {
+    const next = applySection(
+      [...all],
+      'panel',
+      true,
+      ['retirement', 'savings', 'spending', 'mortgageYear'],
+      new Set(['retirement', 'savings', 'spending', 'mortgageYear']),
+    );
+    expect(next).toEqual([
+      'review',
+      'surplus',
+      'overBudget',
+      'retirement',
+      'savings',
+      'spending',
+      'mortgageYear',
+      'budget',
+      'accounts',
+      'netWorth',
+    ]);
+  });
+  it('toggles a tab off and on, leaving other tiles alone', () => {
+    const off = applySection(
+      [...all],
+      'panel',
+      true,
+      ['spending', 'savings', 'mortgageYear', 'retirement'],
+      new Set(['spending', 'savings', 'mortgageYear']),
+    );
+    expect(off).not.toContain('retirement');
+    expect(off).toContain('netWorth');
+    const on = applySection(
+      off,
+      'panel',
+      true,
+      ['spending', 'savings', 'mortgageYear', 'retirement'],
+      new Set(['spending', 'savings', 'mortgageYear', 'retirement']),
+    );
+    expect(on).toContain('retirement');
+  });
+  it('reads the old mortgage-schedule switch as the Mortgage tab, and clears it when turned off', () => {
+    const saved = ['spending', 'mortgageSchedule'] as const;
+    expect(sectionRows([...saved], 'panel', true).shown.has('mortgageYear')).toBe(true);
+    const off = applySection(
+      [...saved],
+      'panel',
+      true,
+      ['spending', 'savings', 'mortgageYear', 'retirement'],
+      new Set(['spending']),
+    );
+    expect(off).toEqual(['spending']);
+  });
+  it('a first save from the phone keeps the desktop stock tiles', () => {
+    const next = applySection(
+      null,
+      'panel',
+      true,
+      ['spending', 'savings', 'mortgageYear', 'retirement'],
+      new Set(['spending']),
+    );
+    expect(next).toContain('whereItWent');
+    expect(next).toContain('netWorth');
   });
 });
