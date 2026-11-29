@@ -277,7 +277,7 @@ export function SummaryCard({
     return (
       <div
         {...(to ? { role: 'link', onClick: () => navigate(to, { replace: true }) } : {})}
-        className={`rounded-card bg-surface px-4 py-3 shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
+        className={`rounded-card bg-surface px-4 py-[9px] shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
       >
         <div className="flex items-baseline justify-between gap-2">
           <span className="type-body">

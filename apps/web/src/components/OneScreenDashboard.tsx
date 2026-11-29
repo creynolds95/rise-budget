@@ -1,10 +1,7 @@
 import {
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { PeriodResponse } from '../lib/types';
@@ -43,8 +40,6 @@ const PANELS: { id: PanelId; label: string }[] = [
 const TAB_CAP = 4;
 /** Least height that shows a headline, a chart and its axis labels whole, with padding. */
 const PANEL_MIN = 216;
-/** One Accounts row, with its divider. */
-const ACCOUNT_ROW = 33;
 /** Where tapping a tab's content goes: the full version of what the panel summarises. */
 const PANEL_TO: Record<PanelId, string> = {
   spending: '/budget',
@@ -111,7 +106,7 @@ function Surplus({
       <Link
         to="/cash-to-payday"
         onClick={transitionClick(navigate, '/cash-to-payday')}
-        className={`${card} block px-4 py-2 active:bg-sage-100`}
+        className={`${card} block px-4 py-[5px] active:bg-sage-100`}
       >
         {!loaded ? (
           <Skeleton className="h-9 w-32" />
@@ -156,7 +151,7 @@ function Over({
   const rest = items.length - shown.length;
   return (
     <Block name="Over budget">
-      <div className={`${card} border-l-4 border-clay px-4 py-1`}>
+      <div className={`${card} border-l-4 border-clay px-4 py-px`}>
         {shown.map((i) => {
           const to = `/budget/${i.categoryId}?m=${month}`;
           const c = names.get(i.categoryId);
@@ -165,7 +160,7 @@ function Over({
               key={i.categoryId}
               to={to}
               onClick={transitionClick(navigate, to)}
-              className="flex min-h-8 items-center justify-between gap-3 border-b border-hairline last:border-b-0 active:bg-sage-100"
+              className="flex min-h-[26px] items-center justify-between gap-3 border-b border-hairline last:border-b-0 active:bg-sage-100"
             >
               <span className="min-w-0 truncate">
                 {c?.emoji ? `${c.emoji} ` : ''}
@@ -208,7 +203,7 @@ function Accounts({ cap }: { cap: number }) {
         </button>
       }
     >
-      <div className={`${card} px-4 py-0.5`}>
+      <div className={`${card} px-4 py-0`}>
         {!ready ? (
           <Skeleton className="my-1 h-16 w-full" />
         ) : shown.length === 0 ? (
@@ -218,7 +213,7 @@ function Accounts({ cap }: { cap: number }) {
             <Link
               key={a.id}
               to={`/accounts/${a.id}`}
-              className="flex min-h-8 items-center justify-between gap-3 border-b border-hairline last:border-b-0 active:bg-sage-100"
+              className="flex min-h-[26px] items-center justify-between gap-3 border-b border-hairline last:border-b-0 active:bg-sage-100"
             >
               <span className="min-w-0 truncate">{a.name}</span>
               <MoneyText
@@ -263,7 +258,6 @@ function savedTab(panels: PanelId[]): PanelId {
  * and a small chart. Tapping the content opens that tab's full page.
  */
 function HealthPanel(props: {
-  panelRef: RefObject<HTMLDivElement>;
   panels: PanelId[];
   month: string;
   spentCents: number;
@@ -283,7 +277,7 @@ function HealthPanel(props: {
     }
   };
   return (
-    <div ref={props.panelRef} className="flex flex-1 flex-col" style={{ minHeight: PANEL_MIN }}>
+    <div className="flex flex-none flex-col" style={{ height: PANEL_MIN }}>
       <section className="flex min-h-0 flex-1 flex-col gap-1">
         <div role="tablist" aria-label="Financial health" className="flex gap-1">
           {tabs.map((t) => (
@@ -293,13 +287,13 @@ function HealthPanel(props: {
               role="tab"
               aria-selected={t.id === active}
               onClick={() => pick(t.id)}
-              className={`relative inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded-full px-1.5 text-[12px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
+              className={`relative inline-flex h-7 min-w-0 flex-1 items-center justify-center rounded-full px-1.5 text-[11px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3`}>
+        <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-[9px]`}>
           <Link
             to={to}
             onClick={transitionClick(navigate, to)}
@@ -350,34 +344,14 @@ export function OneScreenDashboard(props: {
   // With no panel under them the blocks take its room.
   const cap = (n: number, extra: number) => (hasPanel ? n : n + extra);
   const hasNotes = props.notes != null && props.notes !== false;
-  // The room the smaller panel frees goes to more Accounts rows, one at a time, while a whole
-  // row fits in the gap under the panel; an overflowing page takes one back.
-  const { shown } = useDashboardAccounts();
   const baseRows = showOver ? ACCOUNTS_CAP : ACCOUNTS_CAP_ROOMY;
-  const [more, setMore] = useState(0);
-  const scroller = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const room = Math.max(0, shown.length - baseRows);
-  useLayoutEffect(() => {
-    const g = panel.current;
-    const box = scroller.current;
-    if (!hasPanel || !g || !box || height == null) return;
-    const fit = () => {
-      if (box.scrollHeight > box.clientHeight + 1) setMore((m) => Math.max(0, m - 1));
-      else if (g.clientHeight - PANEL_MIN >= ACCOUNT_ROW) setMore((m) => Math.min(room, m + 1));
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(box);
-    ro.observe(g);
-    return () => ro.disconnect();
-  }, [hasPanel, height, more, room, showOver, props.over.length, props.notes]);
-  const rows = hasPanel ? baseRows + Math.min(more, room) : baseRows + 3;
+  const rows = hasPanel ? baseRows : baseRows + 3;
   return (
-    <div className="flex flex-col" style={height ? { height } : undefined}>
-      <div ref={scroller} className="h-full w-full overflow-y-auto">
+    <div className="dash-compact flex flex-col" style={height ? { height } : undefined}>
+      <div className="h-full w-full overflow-y-auto">
         <div className="gutter mx-auto flex min-h-full max-w-2xl flex-col gap-1.5 pt-1.5 pb-1.5">
           {hasNotes && props.notes}
+          <div className={hasPanel ? 'flex flex-1 flex-col justify-evenly gap-1.5' : 'contents'}>
           {blocks.map((id) => {
             switch (id) {
               case 'surplus':
@@ -438,9 +412,9 @@ export function OneScreenDashboard(props: {
                 return <Accounts key={id} cap={rows} />;
             }
           })}
+          </div>
           {hasPanel && (
             <HealthPanel
-              panelRef={panel}
               panels={props.panels}
               month={props.month}
               spentCents={p.totals.spentCents}
