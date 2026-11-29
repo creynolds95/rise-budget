@@ -12,11 +12,14 @@ export function FillBar({
   targetCents,
   tick,
   over = false,
+  thin = false,
 }: {
   filledCents: number;
   targetCents: number;
   tick: Pace | null;
   over?: boolean;
+  /** A slimmer bar (4px) for dense layouts. */
+  thin?: boolean;
 }) {
   const pct =
     targetCents > 0 ? Math.min(100, (filledCents / targetCents) * 100) : filledCents > 0 ? 100 : 0;
@@ -26,7 +29,7 @@ export function FillBar({
     <div
       role="img"
       aria-hidden
-      className="relative h-2 w-full overflow-visible rounded-full bg-hairline"
+      className={`relative w-full overflow-visible rounded-full bg-hairline ${thin ? 'h-1' : 'h-2'}`}
     >
       <span
         data-seg="fill"

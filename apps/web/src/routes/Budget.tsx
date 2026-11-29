@@ -241,7 +241,7 @@ export function SummaryCard({
   p: PeriodResponse;
   expenseCarriedCents: number;
   to?: string;
-  /** Two tight lines per row, for the one-screen phone Dashboard. */
+  /** One line and a thin bar per row, for the phone Dashboard. */
   compact?: boolean;
 }) {
   const navigate = useNavigate();
@@ -306,29 +306,27 @@ function SummaryRow({
   const remainingCents = plannedCents - filledCents - toleranceCents;
   const over = remainingCents < 0;
   if (compact)
+    // Label and "spent of planned" on one line, a thin bar under it, nothing below the bar.
     return (
       <div className="border-b border-hairline py-2 last:border-b-0">
-        <div className="flex items-baseline justify-between gap-2 type-caption">
-          <span className="min-w-0 truncate">
-            <span className="type-body font-medium">{label}</span>{' '}
-            <MoneyText cents={filledCents} whole className="font-semibold" />
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="type-body font-medium">{label}</span>
+          <span className="type-caption">
+            <MoneyText
+              cents={filledCents}
+              whole
+              tone={over && !good ? 'over' : 'ink'}
+              className="font-semibold"
+            />
             <span className="text-ink-muted">
               {' '}
               of <MoneyText cents={plannedCents} tone="muted" whole />
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-0.5">
-            <MoneyText
-              cents={good ? Math.abs(remainingCents) : remainingCents}
-              tone={over ? (good ? 'in' : 'over') : 'ink'}
-              whole
-              className="font-semibold"
-            />
-            <span className="ml-1 text-ink-muted">{over && good ? 'over' : 'left'}</span>
-          </span>
         </div>
-        <div className="mt-1">
+        <div className="mt-1.5">
           <FillBar
+            thin
             filledCents={filledCents + toleranceCents}
             targetCents={plannedCents}
             tick={tick}
