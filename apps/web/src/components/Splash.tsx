@@ -13,7 +13,7 @@ let handled = false;
 /** The crest: a shield, the first letter of the name, and a line for the reserve level. */
 export function Crest({ initial, className = '' }: { initial: string; className?: string }) {
   return (
-    <svg viewBox="0 0 100 100" className={className} role="img" aria-label="Crest">
+    <svg viewBox="-5.65 -5.65 111.3 111.3" className={className} role="img" aria-label="Crest">
       <path
         d="M50 8L83 19V50C83 71 69 83 50 92C31 83 17 71 17 50V19Z"
         fill="none"
@@ -63,34 +63,39 @@ export function Splash() {
       role="dialog"
       aria-modal="true"
       aria-label={name}
-      className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-y-auto bg-banner px-8 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] text-banner-ink"
+      // The same box and group as the boot screen in index.html, so handing off from it does not jump.
+      style={{ paddingBottom: 'calc(var(--splash-lift, 0px) * 2)' }}
+      className="fixed inset-0 z-[60] grid grid-rows-[1fr_auto_1fr] overflow-y-auto bg-banner px-8 text-banner-ink"
     >
-      <div className="flex flex-col items-center gap-3 pt-6">
-        <Crest initial={initialFor(name)} className="size-32" />
-        <p className="pl-[0.3em] text-center font-serif text-2xl tracking-[0.3em] uppercase">
+      <div />
+      <div className="flex flex-col items-center gap-6">
+        <Crest initial={initialFor(name)} className="size-[200px]" />
+        <p className="pl-[0.26em] text-center font-serif text-[20px] leading-[1.1] font-medium tracking-[0.26em] uppercase">
           {name}
         </p>
-        <span className="h-px w-16 bg-gold" />
+        <span className="-mt-1 h-px w-16 bg-gold" />
         {est && (
-          <p className="pl-[0.32em] text-center font-serif text-xs tracking-[0.32em] text-banner-gold uppercase">
+          <p className="-mt-1 pl-[0.32em] text-center font-serif text-xs leading-none tracking-[0.32em] text-banner-gold uppercase">
             Est. {est}
           </p>
         )}
       </div>
-      <figure className="my-8 flex max-w-md flex-col items-center gap-4 text-center">
-        <blockquote className="font-serif text-2xl leading-snug italic">{line.text}</blockquote>
-        <figcaption className="type-caption tracking-wide text-banner-ink/75">
-          {line.cite}
-        </figcaption>
-      </figure>
-      <button
-        type="button"
-        autoFocus
-        onClick={() => setOpen(false)}
-        className="min-h-12 w-full max-w-xs rounded-button border border-gold px-6 type-body font-medium text-banner-ink active:bg-white/10"
-      >
-        Continue
-      </button>
+      <div className="flex flex-col items-center justify-between gap-8 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <figure className="flex max-w-md flex-col items-center gap-4 text-center">
+          <blockquote className="font-serif text-2xl leading-snug italic">{line.text}</blockquote>
+          <figcaption className="type-caption tracking-wide text-banner-ink/75">
+            {line.cite}
+          </figcaption>
+        </figure>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => setOpen(false)}
+          className="min-h-12 w-full max-w-xs rounded-button border border-gold px-6 type-body font-medium text-banner-ink active:bg-white/10"
+        >
+          Continue
+        </button>
+      </div>
     </div>
   );
 }

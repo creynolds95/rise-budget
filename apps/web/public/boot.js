@@ -33,6 +33,10 @@ if (
     riseRoot.style.setProperty('--win-h', riseWinMax[key] + 'px');
   };
   riseScreenH();
+  // How far the window's middle sits below the screen's (an installed window can start below the
+  // status bar); the splash lifts its content by this much to sit in the middle of the screen.
+  var riseLift = Math.max(0, (Math.max(screen.width, screen.height) - window.innerHeight) / 2);
+  if (riseLift < 80) riseRoot.style.setProperty('--splash-lift', riseLift + 'px');
   window.addEventListener('orientationchange', riseScreenH);
   window.addEventListener('resize', riseScreenH);
 }

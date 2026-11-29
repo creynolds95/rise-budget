@@ -40,6 +40,11 @@
         gap: 24px;
         align-items: center;
         justify-content: center;
+        padding: 0 32px;
+        /* The installed app's window can start below the status bar, which pushes the middle
+           down by half of it; boot.js measures that as --splash-lift. The welcome screen uses
+           the same box, so the two line up with no jump. */
+        padding-bottom: calc(var(--splash-lift, 0px) * 2);
         background: #203b2d;
         transition: opacity 240ms ease-out;
       }
@@ -47,16 +52,15 @@
         width: 200px;
         height: 200px;
         border-radius: 45px;
-        animation: splash-rise 1400ms ease-in-out infinite;
       }
       #splash-name {
         margin: 0;
         font:
-          500 22px/1.1 Fraunces,
+          500 20px/1.1 Fraunces,
           Georgia,
           serif;
-        letter-spacing: 0.34em;
-        text-indent: 0.34em;
+        letter-spacing: 0.26em;
+        text-indent: 0.26em;
         text-transform: uppercase;
         text-align: center;
         color: #f4efe4;
@@ -78,20 +82,6 @@
         text-transform: uppercase;
         /* the text-safe gold (--gold-text, dark), never the plain gold */
         color: #d6bc8a;
-      }
-      @keyframes splash-rise {
-        0%,
-        100% {
-          transform: translateY(0);
-        }
-        50% {
-          transform: translateY(-6px);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #splash img {
-          animation: none;
-        }
       }
       @media (prefers-color-scheme: dark) {
         html:not([data-theme='light']) #splash {
