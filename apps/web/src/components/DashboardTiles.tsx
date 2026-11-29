@@ -37,6 +37,8 @@ function Tile({ title, to, children }: { title: string; to: string; children: Re
 
 const GOALS_SHOWN = 3;
 const NotSetUp = () => <p className="text-ink-muted">Not set up</p>;
+/** The same, centred in a panel. */
+const PanelEmpty = () => <p className="m-auto text-ink-muted">Not set up</p>;
 
 function useRetirement() {
   const me = useMe().data;
@@ -332,7 +334,7 @@ export function AccountsTile() {
 export function RetirementPanel() {
   const { me, accounts, plan, view } = useRetirement();
   if (!me || !accounts) return <Skeleton className="min-h-24 flex-1" />;
-  if (!plan || !view) return <NotSetUp />;
+  if (!plan || !view) return <PanelEmpty />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="money-lg">
@@ -363,7 +365,7 @@ export function MortgagePanel() {
       ? monthName(addMonths(data.period, m - (data.pending ? 1 : 0))).replace(/^(\w{3})\w* /, '$1 ')
       : '';
   if (!ready) return <Skeleton className="min-h-24 flex-1" />;
-  if (!data || !lines) return <NotSetUp />;
+  if (!data || !lines) return <PanelEmpty />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-end justify-between gap-3">
@@ -409,7 +411,7 @@ export function GoalsPanel() {
       goals,
     ),
   );
-  if (views.length === 0) return <NotSetUp />;
+  if (views.length === 0) return <PanelEmpty />;
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-around">
       {views.slice(0, GOALS_SHOWN).map((v) => (
@@ -459,7 +461,7 @@ export function DebtPanel() {
     );
   }, [plan, accounts, period]);
   if (!me || !accounts) return <Skeleton className="min-h-24 flex-1" />;
-  if (!student) return <NotSetUp />;
+  if (!student) return <PanelEmpty />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="money-lg">
