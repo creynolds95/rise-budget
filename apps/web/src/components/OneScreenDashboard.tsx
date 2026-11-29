@@ -261,21 +261,11 @@ function HealthPanel(props: {
     }
   };
   return (
-    <Block
-      name="Financial health"
-      className="min-h-40 flex-1"
-      action={
-        <Link
-          to={to}
-          onClick={transitionClick(navigate, to)}
-          className="-mr-2 min-h-6 px-2 type-label text-ink-muted active:text-ink"
-        >
-          Full view ›
-        </Link>
-      }
-    >
-      <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-2 pb-3`}>
-        <div role="tablist" aria-label="Financial health" className="mb-2 flex gap-1.5">
+    <section className="flex min-h-40 flex-1 flex-col gap-0.5">
+      {/* Title row: the tabs sit between the title and the link so the card is all chart. */}
+      <div className="flex min-h-7 items-center justify-between gap-1">
+        <h2 className="type-label text-[11px] tracking-normal text-ink-muted">Health</h2>
+        <div role="tablist" aria-label="Financial health" className="flex gap-0.5">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -283,12 +273,21 @@ function HealthPanel(props: {
               role="tab"
               aria-selected={t.id === active}
               onClick={() => pick(t.id)}
-              className={`min-h-7 rounded-full px-3 type-caption font-medium ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
+              className={`relative inline-flex h-7 min-w-11 items-center justify-center rounded-full px-1.5 text-[11px] leading-4 font-medium before:absolute before:-inset-x-0.5 before:-inset-y-2 before:content-[''] ${t.id === active ? 'bg-sage-700 text-surface' : 'bg-sage-100 text-ink-muted active:text-ink'}`}
             >
               {t.label}
             </button>
           ))}
         </div>
+        <Link
+          to={to}
+          onClick={transitionClick(navigate, to)}
+          className="-mr-1 flex min-h-6 items-center px-1 type-label text-[11px] tracking-normal whitespace-nowrap text-ink-muted active:text-ink"
+        >
+          Full view ›
+        </Link>
+      </div>
+      <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-3`}>
         <Link
           to={to}
           onClick={transitionClick(navigate, to)}
@@ -306,7 +305,7 @@ function HealthPanel(props: {
           {active === 'retirement' && <RetirementPanel />}
         </Link>
       </div>
-    </Block>
+    </section>
   );
 }
 
