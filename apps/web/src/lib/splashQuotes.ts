@@ -134,4 +134,64 @@ export const BUILT_IN_QUOTES: SplashItem[] = [
     text: '…Thou madest us for Thyself, and our heart is restless, until it repose in Thee.',
     cite: 'Augustine, Confessions (I.1, tr. E. B. Pusey)',
   },
+  {
+    id: 'q:lewis-mere-3-3-charity',
+    text: 'There ought to be things we should like to do and cannot do because our charitable expenditure excludes them.',
+    cite: 'C. S. Lewis, Mere Christianity (Book III, ch. 3)',
+  },
+  {
+    id: 'q:lewis-mere-2-3-happiness',
+    text: 'God cannot give us a happiness and peace apart from Himself, because it is not there.',
+    cite: 'C. S. Lewis, Mere Christianity (Book II, ch. 3)',
+  },
+  {
+    id: 'q:piper-money-earn',
+    text: 'Working to earn money to use for the cause of Christ is not the same as desiring to be rich.',
+    cite: 'John Piper, Money: Currency for Christian Hedonism',
+  },
+  {
+    id: 'q:piper-money-content',
+    text: 'Christians can be, and ought to be, content with the simple necessities of life.',
+    cite: 'John Piper, Money: Currency for Christian Hedonism',
+  },
+  {
+    id: 'q:piper-money-giver',
+    text: 'It is hard not to love the gift and forget the Giver.',
+    cite: 'John Piper, Money: Currency for Christian Hedonism',
+  },
+  {
+    id: 'q:piper-money-gold',
+    text: 'No matter which way the market is moving, God is always better than gold.',
+    cite: 'John Piper, Money: Currency for Christian Hedonism',
+  },
+  {
+    id: 'q:piper-rich-toward-god',
+    text: 'Being rich toward God is counting God greater riches than anything on the earth.',
+    cite: 'John Piper, Let’s Be Rich Toward God',
+  },
+  {
+    id: 'q:keller-idol-salvation',
+    text: 'An idol is something you rely on instead of God for your salvation.',
+    cite: 'Tim Keller, interview on Counterfeit Gods',
+  },
+  {
+    id: 'q:keller-generous-more',
+    text: 'If you have more than someone else, you should be generous with it.',
+    cite: 'Tim Keller, interview on Generous Justice',
+  },
+  {
+    id: 'q:keller-generosity-assets',
+    text: 'A lack of generosity refuses to acknowledge that your assets are not really yours, but God’s.',
+    cite: 'Tim Keller',
+  },
+  {
+    id: 'q:keller-money-tragedy',
+    text: 'Money cannot save you from tragedy, or give you control in a chaotic world. Only God can do that.',
+    cite: 'Tim Keller, Counterfeit Gods',
+  },
+  {
+    id: 'q:keller-resources-gift',
+    text: 'If you have money, power, and status today, it is due to the century and place in which you were born, to your talents and capacities and health, none of which you earned. In short, all your resources are in the end the gift of God.',
+    cite: 'Tim Keller, Generous Justice',
+  },
 ];
