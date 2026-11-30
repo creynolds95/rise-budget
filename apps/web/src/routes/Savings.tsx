@@ -1,3 +1,4 @@
+import { useHealthBack } from '../lib/nav';
 import { Loading, PlanUnknown, useSettingsState } from '../components/Pending';
 import { netWorthSeries } from '@rise/shared/networth';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
@@ -241,7 +242,7 @@ export function Savings() {
   });
 
   const header = {
-    back: { label: 'Financial health', to: '/financial-health' },
+    back: useHealthBack(),
     title: 'Savings goals',
   };
   if (!me || !accounts) {

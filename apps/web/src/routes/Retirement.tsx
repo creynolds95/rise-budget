@@ -1,3 +1,4 @@
+import { useHealthBack } from '../lib/nav';
 import { Loading, PlanUnknown, useSettingsState } from '../components/Pending';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -100,7 +101,7 @@ export function Retirement() {
   const [event, setEvent] = useState<{ index: number | null; e: LifeEvent } | null>(null);
 
   const header = {
-    back: { label: 'Financial health', to: '/financial-health' },
+    back: useHealthBack(),
     title: 'Retirement',
   };
   if (!me || !accounts) {

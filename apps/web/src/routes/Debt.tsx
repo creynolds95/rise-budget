@@ -1,3 +1,4 @@
+import { useHealthBack } from '../lib/nav';
 import { Loading, PlanUnknown, useSettingsState } from '../components/Pending';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -527,7 +528,7 @@ export function Debt() {
   const suggestions = plan ? dueSuggestions(plan, live, today) : [];
 
   const baseHeader = {
-    back: { label: 'Financial health', to: '/financial-health' },
+    back: useHealthBack(),
     title: 'Debt',
   };
   if (!me || !accounts) {
