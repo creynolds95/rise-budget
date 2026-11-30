@@ -1,3 +1,4 @@
+import { useHealthBack } from '../lib/nav';
 import { Loading, PlanUnknown, useSettingsState } from '../components/Pending';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -288,7 +289,7 @@ export function Mortgage() {
   );
 
   const header = {
-    back: { label: 'Financial health', to: '/financial-health' },
+    back: useHealthBack(),
     title: 'Mortgage',
   };
   if (!me || !accounts) {

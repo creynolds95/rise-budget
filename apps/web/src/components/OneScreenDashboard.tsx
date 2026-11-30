@@ -285,6 +285,10 @@ function HealthPanel(props: {
   const [picked, setPicked] = useState<PanelId>(() => savedTab(props.panels.slice(0, TAB_CAP)));
   const active = tabs.some((t) => t.id === picked) ? picked : (tabs[0]?.id as PanelId);
   const to = PANEL_TO[active];
+  // Health pages return here, not to the Financial health menu, when opened from this panel.
+  const href = to.startsWith('/financial-health/')
+    ? `${to}?from=${encodeURIComponent('Dashboard|/')}`
+    : to;
   const pick = (id: PanelId) => {
     setPicked(id);
     try {
@@ -318,8 +322,8 @@ function HealthPanel(props: {
           </div>
           <div className={`${card} flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-[9px]`}>
             <Link
-              to={to}
-              onClick={transitionClick(navigate, to)}
+              to={href}
+              onClick={transitionClick(navigate, href)}
               className="flex min-h-0 flex-1 flex-col"
             >
               {active === 'spending' && (
