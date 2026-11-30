@@ -1,6 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { allocateByWeights, assertCents, isCents, MoneyError, mulDiv, sumCents } from './money';
+import {
+  allocateByWeights,
+  assertCents,
+  isCents,
+  MoneyError,
+  mulDiv,
+  roundToDollar,
+  sumCents,
+} from './money';
 
 describe('cents guards', () => {
   it('accepts safe integers only', () => {
@@ -69,5 +77,14 @@ describe('allocateByWeights', () => {
       ),
       { numRuns: 10_000 },
     );
+  });
+});
+
+describe('roundToDollar', () => {
+  it('rounds half away from zero, like the pill', () => {
+    expect([0, 49, 50, 149, 150, 249, 250].map(roundToDollar)).toEqual([
+      0, 0, 100, 100, 200, 200, 300,
+    ]);
+    expect([-49, -50, -150].map(roundToDollar)).toEqual([0, -100, -200]);
   });
 });

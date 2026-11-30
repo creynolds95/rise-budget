@@ -1,6 +1,6 @@
 import type { RolloverPolicy } from '../schemas/enums';
 import { categoryMath } from './category';
-import { assertCents, type Cents } from './money';
+import { assertCents, roundToDollar, type Cents } from './money';
 import { nextPeriod, type PeriodId } from './period';
 
 /**
@@ -21,6 +21,11 @@ export function computeCarryOut(policy: RolloverPolicy, remainingCents: Cents): 
   return policy === 'roll' ? remainingCents : 0;
 }
 
+function wholeDollarRemaining(c: MonthCategory): Cents {
+  const { availableCents, spentCents } = categoryMath(c);
+  return roundToDollar(availableCents) - roundToDollar(spentCents);
+}
+
 export interface MonthCategory {
   categoryId: string;
   rolloverPolicy: RolloverPolicy;
@@ -29,13 +34,18 @@ export interface MonthCategory {
   spentCents: Cents;
 }
 
-/** What one month passes to the next, per category. Expense categories only. */
+/**
+ * What one month passes to the next, per category. Expense categories only. The carry is worked
+ * out at the whole-dollar level the budget pill shows (owner, 2026-11-30): round(available) −
+ * round(spent), half away from zero, so a $2 plan with a $1.60 charge carries $0, not $0.40,
+ * and carried amounts are always whole dollars.
+ */
 export function computeMonthEnd(
   categories: readonly MonthCategory[],
 ): { categoryId: string; carriedInCents: Cents }[] {
   return categories.map((c) => ({
     categoryId: c.categoryId,
-    carriedInCents: computeCarryOut(c.rolloverPolicy, categoryMath(c).remainingCents),
+    carriedInCents: computeCarryOut(c.rolloverPolicy, wholeDollarRemaining(c)),
   }));
 }
 
