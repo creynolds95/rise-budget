@@ -65,7 +65,7 @@ export function Budget() {
   const incomeGroups = groups.data.filter((g) => g.kind === 'income');
   const expenseCarriedCents = p.categories.reduce((n, c) => {
     const cat = byId.get(c.categoryId);
-    return c.groupKind === 'expense' && cat?.budgeted ? n + c.carriedInCents : n;
+    return c.groupKind === 'expense' && cat?.budgeted && !c.isSavings ? n + c.carriedInCents : n;
   }, 0);
 
   // C8: unbudgeted categories (Transfer, Credit Card Payment, Other) have a real category row
@@ -74,8 +74,9 @@ export function Budget() {
   // spent this month go to the collapsed Unbudgeted list instead of crowding the groups.
   const expenseRows = p.categories.filter((c) => {
     const cat = byId.get(c.categoryId);
-    return c.groupKind === 'expense' && cat?.budgeted;
+    return c.groupKind === 'expense' && cat?.budgeted && !c.isSavings;
   });
+  const savingsRows = p.categories.filter((c) => c.isSavings && byId.get(c.categoryId)?.budgeted);
   const idle = (c: ViewCategory) =>
     c.plannedCents === 0 && c.carriedInCents === 0 && c.spentCents === 0;
   const visibleRows = expenseRows.filter((c) => !idle(c));
@@ -118,6 +119,16 @@ export function Budget() {
           <div className="mt-2">
             <SummaryCard p={p} expenseCarriedCents={expenseCarriedCents} />
           </div>
+          {savingsRows.length > 0 && (
+            <SavingsTile
+              rows={savingsRows}
+              withdrawnCents={p.savings.withdrawnCents}
+              onEdit={(row) => {
+                const category = byId.get(row.categoryId);
+                if (category) plan.open(category, row, p.poolCents);
+              }}
+            />
+          )}
         </section>
 
         {(error ?? plan.error) && <p className="gutter mt-4 text-clay">{error ?? plan.error}</p>}
@@ -260,7 +271,7 @@ export function SummaryCard({
     // received so far, the dark tick is today. Spending past planned income turns it clay.
     const trackCents = plannedIncome || p.expectedIncomeCents;
     const toleranceCents = p.categories
-      .filter((c) => c.groupKind === 'expense')
+      .filter((c) => c.groupKind === 'expense' && !c.isSavings)
       .reduce((n, c) => n + applyTolerance(c).spentCents - c.spentCents, 0);
     const spentCents = p.totals.spentCents;
     const over = trackCents - spentCents - toleranceCents < 0;
@@ -320,10 +331,69 @@ export function SummaryCard({
         tick={p.pace}
         carriedCents={expenseCarriedCents}
         toleranceCents={p.categories
-          .filter((c) => c.groupKind === 'expense')
+          .filter((c) => c.groupKind === 'expense' && !c.isSavings)
           .reduce((n, c) => n + applyTolerance(c).spentCents - c.spentCents, 0)}
       />
     </div>
+  );
+}
+
+/**
+ * Savings, once (owner, 2026-12-01): the commitment is planned money, the movement is what
+ * actually went in net of withdrawals. Never spending, never a row in the groups below.
+ * Minus-spent is a net withdrawal, drawn in clay rather than red.
+ */
+function SavingsTile({
+  rows,
+  withdrawnCents,
+  onEdit,
+}: {
+  rows: ViewCategory[];
+  withdrawnCents: number;
+  onEdit: (row: ViewCategory) => void;
+}) {
+  const planned = rows.reduce((n, r) => n + r.plannedCents, 0);
+  const net = rows.reduce((n, r) => n + r.spentCents, 0);
+  const drew = net < 0;
+  const [first] = rows;
+  return (
+    <button
+      type="button"
+      disabled={rows.length !== 1 || !first}
+      onClick={() => first && onEdit(first)}
+      className="mt-3 block w-full rounded-card bg-surface px-4 py-3 text-left shadow-soft active:bg-sage-100"
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="type-body font-semibold">Savings</span>
+        <span className="type-caption text-ink-muted">
+          Committed <MoneyText cents={planned} whole tone="muted" />
+        </span>
+      </div>
+      <div className="mt-1 type-body">
+        {drew ? (
+          <>
+            <span className="text-clay">Drew down </span>
+            <MoneyText cents={Math.abs(net)} whole tone="over" className="font-semibold" />
+          </>
+        ) : (
+          <>
+            <MoneyText cents={net} whole className="font-semibold" />
+            <span className="ml-1 text-ink-muted">set aside</span>
+          </>
+        )}
+      </div>
+      {withdrawnCents > 0 && (
+        <p className="mt-1 type-caption text-ink-muted">
+          Withdrew <MoneyText cents={withdrawnCents} whole tone="muted" />. It adds to Left to
+          budget.
+        </p>
+      )}
+      {planned > 0 && (
+        <div className="mt-2">
+          <FillBar filledCents={Math.max(0, net)} targetCents={planned} tick={null} over={false} />
+        </div>
+      )}
+    </button>
   );
 }
 

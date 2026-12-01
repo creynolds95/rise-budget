@@ -283,7 +283,10 @@ function Tiles({ d }: { d: ReportData }) {
     tiles.push({
       label: 'Saved',
       cents: d.savings.totalCents,
-      note: 'Includes retirement and employer match',
+      note:
+        d.savings.savingsCents < 0
+          ? `Savings accounts drew down ${formatCents(-d.savings.savingsCents, { whole: true })}; includes retirement and employer match`
+          : 'Includes retirement and employer match',
     });
   if (d.netWorth.startCents !== 0 || d.netWorth.endCents !== 0)
     tiles.push({ label: 'Net worth', cents: d.netWorth.changeCents, sign: true });

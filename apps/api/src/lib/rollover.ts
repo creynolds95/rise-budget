@@ -49,7 +49,8 @@ export async function loadRollover(
         const a = alloc.get(`${m}:${c.id}`);
         return {
           categoryId: c.id,
-          rolloverPolicy: c.rolloverPolicy,
+          // A savings commitment never carries: what was set aside stays in the month.
+          rolloverPolicy: c.isSavings ? 'return_to_pool' : c.rolloverPolicy,
           plannedCents: resolvePlanned(a && { plannedCents: a.planned_cents }, planDefaultOf(c), m),
           spentCents: spentAt.get(`${m}:${c.id}`) ?? 0,
           adjustCents: a?.carry_adjust_cents ?? 0,

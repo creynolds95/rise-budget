@@ -141,3 +141,49 @@ describe('live rollover', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('savings commitment', () => {
+  it("never carries: a net draw-down does not become next month's deficit", async () => {
+    const t = await (async () => {
+      const u = await signedInUser();
+      const api = (m: string, p: string, body?: unknown) => call(m, p, { access: u.access, body });
+      const g = (await api('POST', '/category-groups', { name: 'Everyday', kind: 'expense' })).json;
+      const sav = (
+        await api('POST', '/categories', { groupId: g.id, name: 'Savings', isSavings: true })
+      ).json;
+      return { ...u, api, sav };
+    })();
+    await t.api('PATCH', `/allocations/2026-10:${t.sav.id}`, { plannedCents: 100_000 });
+    // October: deposited 841, withdrew 1,400 (net spent -559).
+    await spend(t.userId, t.sav.id, 84_100, '2026-10-02');
+    await spend(t.userId, t.sav.id, -140_000, '2026-10-12');
+    const nov = (await t.api('GET', '/periods/2026-11')).json;
+    const row = nov.categories.find((c: { categoryId: string }) => c.categoryId === t.sav.id);
+    expect(row.carriedInCents).toBe(0);
+    expect(nov.savings.netMovedCents).toBe(0);
+  });
+});
+
+describe('savings withdrawal funds the month', () => {
+  it('gross withdrawals add to Left to budget, never to income', async () => {
+    const u = await signedInUser();
+    const api = (m: string, path: string, body?: unknown) =>
+      call(m, path, { access: u.access, body });
+    const g = (await api('POST', '/category-groups', { name: 'Everyday', kind: 'expense' })).json;
+    const sav = (
+      await api('POST', '/categories', { groupId: g.id, name: 'Savings', isSavings: true })
+    ).json;
+    await api('PATCH', '/periods/2026-11', { expectedIncomeCents: 500_000 });
+    await api('PATCH', `/allocations/2026-11:${sav.id}`, { plannedCents: 100_000 });
+    await spend(u.userId, sav.id, 84_100, '2026-11-02');
+    await spend(u.userId, sav.id, -140_000, '2026-11-12');
+    const nov = (await api('GET', '/periods/2026-11')).json;
+    expect(nov.savings).toEqual({
+      plannedCents: 100_000,
+      netMovedCents: -55_900,
+      withdrawnCents: 140_000,
+    });
+    expect(nov.poolCents).toBe(500_000 - 100_000 + 140_000);
+    expect(nov.actualIncomeCents).toBe(0);
+  });
+});

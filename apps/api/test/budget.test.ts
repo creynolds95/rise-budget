@@ -164,6 +164,7 @@ describe('T18 categories, groups, periods, allocations', () => {
       rolloverPolicy: c.rolloverPolicy,
       spendShape: c.spendShape,
       typicalPostDay: null,
+      isSavings: false,
       carriedInCents: 0,
       plannedCents: planned,
       spentCents: spent,
