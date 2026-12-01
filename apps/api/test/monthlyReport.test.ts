@@ -1010,6 +1010,33 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     const none = await computeReportData(u.userId, env.DB, '2026-11', '2026-12-02', [], null);
     expect(none.lastMonthSaid).toBe('');
   });
+  it("sends the owner's Settings words and notes to the model", async () => {
+    const { u } = await seed();
+    const { contextOptions } = await import('../src/lib/monthlyReport');
+    const opts = contextOptions(
+      {
+        monthlyReport: {
+          zip: '',
+          place: '',
+          lifeNotes: [{ month: '2026-08', text: 'Fixed the roof.', status: 'kept' }],
+          profile: 'Two adults, one toddler.',
+          priorities: 'Build the emergency fund.',
+        },
+        savings: undefined,
+        follow: { rules: [] },
+        retirement: undefined,
+        debt: undefined,
+      } as never,
+      {},
+    );
+    const { f, sent } = fakeFetch();
+    await generateAndStore(u.userId, env.DB, 'k', '2026-09', '2026-10-02', [], f, opts);
+    const body = String(sent[0]);
+    expect(body).toContain('Two adults, one toddler.');
+    expect(body).toContain('Build the emergency fund.');
+    expect(body).toContain('Fixed the roof.');
+  });
+
   describe('follow-through', () => {
     const flagged = {
       ...NARRATIVE,

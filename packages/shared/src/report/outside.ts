@@ -347,9 +347,9 @@ export const CE_HOUSEHOLD_GROUPS = {
 /** Income-before-tax quintiles, lowest to highest (columns 02 to 06 of table 01). */
 export const CE_QUINTILES: readonly PeerGroupDef[] = [
   { code: '0102', name: 'Lowest fifth of households by income', kind: 'income' },
-  { code: '0103', name: 'Second fifth of households by income', kind: 'income' },
+  { code: '0103', name: 'Second-lowest fifth of households by income', kind: 'income' },
   { code: '0104', name: 'Middle fifth of households by income', kind: 'income' },
-  { code: '0105', name: 'Fourth fifth of households by income', kind: 'income' },
+  { code: '0105', name: 'Second-highest fifth of households by income', kind: 'income' },
   { code: '0106', name: 'Highest fifth of households by income', kind: 'income' },
 ];
 
