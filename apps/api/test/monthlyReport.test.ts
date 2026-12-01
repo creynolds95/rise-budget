@@ -24,6 +24,8 @@ const NARRATIVE = {
   goals: '',
   whatsNew: '',
   lookAhead: '',
+  flags: [],
+  followUp: '',
   lifeNote: '',
 };
 
@@ -868,5 +870,81 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     ]);
     const none = await computeReportData(u.userId, env.DB, '2026-11', '2026-12-02', [], null);
     expect(none.lastMonthSaid).toBe('');
+  });
+  describe('follow-through', () => {
+    const flagged = {
+      ...NARRATIVE,
+      summary: 'Dining out is up.',
+      flags: ['Dining out rose three months running. Asked if intentional.'],
+    };
+    const store = (u: { userId: string }, month: string, n: unknown) =>
+      env.DB.prepare(
+        "INSERT INTO monthly_report (user_id, period_id, generated_at, model, data_json, narrative_json) VALUES (?1, ?2, '2026-09-01T16:00:00Z', 'm', '{}', ?3)",
+      )
+        .bind(u.userId, month, JSON.stringify(n))
+        .run();
+
+    it("feeds last month's flagged items to the model and keeps the follow-up line", async () => {
+      const { u } = await seed();
+      await store(u, '2026-08', flagged);
+      const followUp = 'Dining out came back down.';
+      const { f, sent } = fakeFetch({
+        model: () => modelReply(JSON.stringify({ ...NARRATIVE, followUp })),
+      });
+      const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null);
+      expect(data.lastMonthFlags).toEqual(flagged.flags);
+      const r = await generateNarrative('k', data, f);
+      expect(JSON.parse(sent[0] as string).messages[0].content).toContain('Dining out rose three');
+      expect(r?.narrative.followUp).toBe(followUp);
+    });
+
+    it('skips the line when nothing was flagged, even if the model writes one', async () => {
+      const { u } = await seed();
+      await store(u, '2026-08', { ...NARRATIVE, flags: [] });
+      const { f } = fakeFetch({
+        model: () => modelReply(JSON.stringify({ ...NARRATIVE, followUp: 'Dining out fell.' })),
+      });
+      const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null);
+      expect(data.lastMonthFlags).toEqual([]);
+      expect((await generateNarrative('k', data, f))?.narrative.followUp).toBe('');
+      // No stored report at all, and an older one without the new fields, also read as none.
+      await store(u, '2026-07', { summary: 'Old.' });
+      const old = await computeReportData(u.userId, env.DB, '2026-08', '2026-09-02', [], null);
+      expect(old.lastMonthFlags).toEqual([]);
+      const none = await computeReportData(u.userId, env.DB, '2026-11', '2026-12-02', [], null);
+      expect(none.lastMonthFlags).toEqual([]);
+    });
+
+    it('drops a follow-up that states a number the model was not given', async () => {
+      const { u } = await seed();
+      await store(u, '2026-08', flagged);
+      const { f } = fakeFetch({
+        model: () =>
+          modelReply(JSON.stringify({ ...NARRATIVE, followUp: 'Dining out fell by $98,765.' })),
+      });
+      const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null);
+      expect((await generateNarrative('k', data, f))?.narrative.followUp).toBe('');
+    });
+  });
+
+  describe('section thumbs', () => {
+    it('stores one vote per section per month and shows them in review_activity', async () => {
+      const { api } = await seed();
+      const put = (votes: unknown) => api('PATCH', '/me/settings', { monthlyReport: { votes } });
+      expect((await put({ '2026-09': { story: 'up', movers: 'down' } })).status).toBe(200);
+      // A change replaces the vote; a section left out is cleared.
+      await put({ '2026-09': { story: 'down' }, '2026-08': { story: 'up' } });
+      const me = (await api('GET', '/me')).json;
+      expect(me.settings.monthlyReport.votes).toEqual({
+        '2026-09': { story: 'down' },
+        '2026-08': { story: 'up' },
+      });
+      const rep = (await api('GET', '/diagnostics/activity?days=7')).json;
+      expect(rep.briefFeedback.bySection).toEqual({ story: { up: 1, down: 1 } });
+      expect(rep.briefFeedback.byMonth['2026-09']).toEqual({ story: 'down' });
+      // Unknown sections and votes are refused.
+      expect((await put({ '2026-09': { story: 'meh' } })).status).toBe(400);
+      expect((await put({ '2026-09': { bogus: 'up' } })).status).toBe(400);
+    }, 30_000);
   });
 });

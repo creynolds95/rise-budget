@@ -9,6 +9,8 @@ import {
   monthWeather,
   moveKind,
   spikeOf,
+  tallyVotes,
+  pruneVotes,
   priceToCents,
   yoyNotes,
   tidyNarrative,
@@ -110,6 +112,8 @@ describe('tidyNarrative', () => {
       goals: '',
       whatsNew: '',
       lookAhead: '',
+      flags: [],
+      followUp: '',
       peerGroup: '',
       lifeNote: '',
     };
@@ -152,6 +156,8 @@ describe('grounding', () => {
       goals: '',
       whatsNew: '',
       lookAhead: '',
+      flags: [],
+      followUp: '',
       peerGroup: '',
       lifeNote: 'Income was $5.',
     };
@@ -185,5 +191,20 @@ describe('spikeOf', () => {
     expect(spikeOf(cat('Snacks', 4_000, [1_000, 1_000, 1_000, 4_000]))).toBeNull();
     expect(spikeOf(cat('Everything else', 40_000, [5_000, 5_000, 5_000, 40_000]))).toBeNull();
     expect(spikeOf(cat('Steady', 12_000, [10_000, 10_000, 10_000, 12_000]))).toBeNull();
+  });
+});
+
+describe('brief votes', () => {
+  it('tallies per section and keeps only the newest months', () => {
+    const votes = {
+      '2026-07': { story: 'up' as const },
+      '2026-08': { story: 'down' as const, movers: 'up' as const },
+      '2026-09': { story: 'up' as const },
+    };
+    expect(tallyVotes(votes)).toEqual({
+      story: { up: 2, down: 1 },
+      movers: { up: 1, down: 0 },
+    });
+    expect(Object.keys(pruneVotes(votes, 2))).toEqual(['2026-08', '2026-09']);
   });
 });

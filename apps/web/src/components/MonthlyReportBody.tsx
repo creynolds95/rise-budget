@@ -5,10 +5,11 @@ import {
   type ReportCategory,
   type ReportData,
   type ReportNarrative,
+  type ReportSection,
   formatPct,
   SAVINGS_BENCHMARK,
 } from '@rise/shared/report';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { formatCents } from '../lib/money';
 import { monthName } from '../lib/dates';
 import { FillBar } from './primitives/FillBar';
@@ -23,6 +24,14 @@ export interface ReportControls {
   lifeNote: { text: string; pending: boolean; onKeep: () => void; onDismiss: () => void } | null;
 }
 
+/** Thumbs per section: the vote now, and a change (tapping the same thumb again clears it). */
+export interface ReportVoting {
+  votes: Partial<Record<ReportSection, 'up' | 'down'>>;
+  onVote: (section: ReportSection, vote: 'up' | 'down' | null) => void;
+  pending: boolean;
+}
+const VotingContext = createContext<ReportVoting | null>(null);
+
 /**
  * The monthly report (SPEC §12.6): headline tiles first, then one visual per question, each
  * with at most a couple of sentences. Every number is drawn from the computed figures, so the
@@ -32,8 +41,11 @@ export interface ReportControls {
 export function MonthlyReportBody({
   report,
   controls,
+  voting,
 }: {
   report: MonthlyReport;
+  /** Absent in a static render: no thumbs. */
+  voting?: ReportVoting | undefined;
   /** Absent when there is no key (or in a static render): no buttons. */
   controls?: ReportControls | undefined;
 }) {
@@ -49,104 +61,111 @@ export function MonthlyReportBody({
   const empty = d.cash.incomeCents === 0 && d.cash.spentCents === 0;
 
   return (
-    <div className="mt-4 space-y-4" data-testid="monthly-report">
-      {d.drift && (
-        <DriftNote
-          drift={d.drift}
-          month={month}
-          {...(controls?.keySet ? { onRun: controls.onWrite, running: controls.writing } : {})}
-        />
-      )}
-      <Headline d={d} n={n} lines={lines} />
-      {empty ? (
-        <p className="type-body text-ink-muted">Nothing recorded for {monthName(month, true)}.</p>
-      ) : (
-        <>
-          {d.categories.length > 0 && (
-            <Card title="Where the money went">
-              <CategoryBars rows={d.categories} />
-            </Card>
-          )}
-          {(d.movers.up.length > 0 || d.movers.down.length > 0) && (
-            <Card title="What moved" text={n?.movers}>
-              <DeltaBars rows={[...d.movers.up, ...d.movers.down]} sparse={d.prevSparse} />
-            </Card>
-          )}
-          {d.budget && d.budget.plannedCents > 0 && (
-            <Card title="Against the plan" text={n?.budget}>
-              <BudgetBars b={d.budget} />
-            </Card>
-          )}
-          {d.yoy.length > 0 && (
-            <Card title="Against a year ago" text={n?.yoy}>
-              <Yoy rows={d.yoy} />
-            </Card>
-          )}
-          {(d.savings || d.progress) && (
-            <Card title="Saving and paying down" text={n?.savings}>
-              <SavingsBlock s={d.savings} p={d.progress} />
-            </Card>
-          )}
-          {(d.netWorth.startCents !== 0 || d.netWorth.endCents !== 0) && (
-            <Card title="Net worth" text={n?.netWorth}>
-              <Waterfall d={d} />
-            </Card>
-          )}
-          {d.benchmarks.rows.length > 0 && (
-            <Card title="Against typical households" text={n?.benchmarks}>
-              <ShareBars rows={d.benchmarks.rows} year={d.benchmarks.year} />
-            </Card>
-          )}
-          {d.goals.length > 0 && (
-            <Card title="Goals" text={n?.goals}>
-              <Goals rows={d.goals} />
-            </Card>
-          )}
-          {d.whatsNew.length > 0 && (
-            <Card title="What's new" text={n?.whatsNew}>
-              <ul className="flex flex-wrap gap-2">
-                {d.whatsNew.map((e) => (
-                  <li
-                    key={e.date + e.text}
-                    className="rounded-full bg-sage-100 px-3 py-1 type-caption text-sage-700"
-                  >
-                    {e.text}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </>
-      )}
+    <VotingContext.Provider value={voting ?? null}>
+      <div className="mt-4 space-y-4" data-testid="monthly-report">
+        {d.drift && (
+          <DriftNote
+            drift={d.drift}
+            month={month}
+            {...(controls?.keySet ? { onRun: controls.onWrite, running: controls.writing } : {})}
+          />
+        )}
+        <Headline d={d} n={n} lines={lines} />
+        {n?.followUp && (
+          <Card title="Since last month" text={n.followUp} section="followUp">
+            {null}
+          </Card>
+        )}
+        {empty ? (
+          <p className="type-body text-ink-muted">Nothing recorded for {monthName(month, true)}.</p>
+        ) : (
+          <>
+            {d.categories.length > 0 && (
+              <Card title="Where the money went">
+                <CategoryBars rows={d.categories} />
+              </Card>
+            )}
+            {(d.movers.up.length > 0 || d.movers.down.length > 0) && (
+              <Card title="What moved" text={n?.movers} section="movers">
+                <DeltaBars rows={[...d.movers.up, ...d.movers.down]} sparse={d.prevSparse} />
+              </Card>
+            )}
+            {d.budget && d.budget.plannedCents > 0 && (
+              <Card title="Against the plan" text={n?.budget} section="budget">
+                <BudgetBars b={d.budget} />
+              </Card>
+            )}
+            {d.yoy.length > 0 && (
+              <Card title="Against a year ago" text={n?.yoy} section="yoy">
+                <Yoy rows={d.yoy} />
+              </Card>
+            )}
+            {(d.savings || d.progress) && (
+              <Card title="Saving and paying down" text={n?.savings} section="savings">
+                <SavingsBlock s={d.savings} p={d.progress} />
+              </Card>
+            )}
+            {(d.netWorth.startCents !== 0 || d.netWorth.endCents !== 0) && (
+              <Card title="Net worth" text={n?.netWorth} section="netWorth">
+                <Waterfall d={d} />
+              </Card>
+            )}
+            {d.benchmarks.rows.length > 0 && (
+              <Card title="Against typical households" text={n?.benchmarks} section="benchmarks">
+                <ShareBars rows={d.benchmarks.rows} year={d.benchmarks.year} />
+              </Card>
+            )}
+            {d.goals.length > 0 && (
+              <Card title="Goals" text={n?.goals} section="goals">
+                <Goals rows={d.goals} />
+              </Card>
+            )}
+            {d.whatsNew.length > 0 && (
+              <Card title="What's new" text={n?.whatsNew}>
+                <ul className="flex flex-wrap gap-2">
+                  {d.whatsNew.map((e) => (
+                    <li
+                      key={e.date + e.text}
+                      className="rounded-full bg-sage-100 px-3 py-1 type-caption text-sage-700"
+                    >
+                      {e.text}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </>
+        )}
 
-      {n?.lookAhead && (
-        <Card title="Next month" text={n.lookAhead}>
-          {null}
-        </Card>
-      )}
+        {n?.lookAhead && (
+          <Card title="Next month" text={n.lookAhead} section="lookAhead">
+            {null}
+          </Card>
+        )}
 
-      {controls?.lifeNote && <LifeNote note={controls.lifeNote} />}
+        {controls?.lifeNote && <LifeNote note={controls.lifeNote} />}
 
-      {controls?.keySet && (
-        <div className="space-y-2 pt-2">
-          <button
-            type="button"
-            disabled={controls.writing}
-            onClick={controls.onWrite}
-            className="min-h-11 w-full rounded-input bg-sage-600 type-body font-semibold text-surface disabled:opacity-60"
-          >
-            {controls.writing ? 'Writing…' : report.narrative ? 'Run again' : 'Write summary'}
-          </button>
-          {controls.failed && (
-            <p role="alert" className="type-caption text-clay-text">
-              The summary could not be written. Try again.
-            </p>
-          )}
-        </div>
-      )}
+        {controls?.keySet && (
+          <div className="space-y-2 pt-2">
+            <button
+              type="button"
+              disabled={controls.writing}
+              onClick={controls.onWrite}
+              className="min-h-11 w-full rounded-input bg-sage-600 type-body font-semibold text-surface disabled:opacity-60"
+            >
+              {controls.writing ? 'Writing…' : report.narrative ? 'Run again' : 'Write summary'}
+            </button>
+            {controls.failed && (
+              <p role="alert" className="type-caption text-clay-text">
+                The summary could not be written. Try again.
+              </p>
+            )}
+          </div>
+        )}
 
-      {d.sources.length > 0 && <SourcesLine sources={d.sources} />}
-    </div>
+        {d.sources.length > 0 && <SourcesLine sources={d.sources} />}
+      </div>
+    </VotingContext.Provider>
   );
 }
 
@@ -218,18 +237,68 @@ const pct = (bp: number) => `${(bp / 100).toFixed(1)}%`;
 function Card({
   title,
   text,
+  section,
   children,
 }: {
   title: string;
   text?: string | undefined;
+  /** Which written section the thumbs rate; they show only when there is text to rate. */
+  section?: ReportSection;
   children: ReactNode;
 }) {
   return (
     <section className="rounded-card bg-surface p-4 shadow-soft">
       <h2 className="type-label text-ink-muted">{title}</h2>
       <div className="mt-3">{children}</div>
-      {text && <p className="mt-3 type-body text-ink">{text}</p>}
+      {text && (
+        <div className="mt-3 flex items-start gap-2">
+          <p className="type-body text-ink">{text}</p>
+          {section && <Thumbs section={section} />}
+        </div>
+      )}
     </section>
+  );
+}
+
+const THUMB_LABEL = { up: 'Helpful', down: 'Not helpful' } as const;
+
+/** Two small thumbs; the chosen one is filled. Tapping it again takes the vote back. */
+function Thumbs({ section }: { section: ReportSection }) {
+  const v = useContext(VotingContext);
+  if (!v) return null;
+  const now = v.votes[section];
+  return (
+    <div role="group" aria-label="Rate this section" className="-my-2 -mr-2 ml-auto flex shrink-0">
+      {(['up', 'down'] as const).map((k) => (
+        <button
+          key={k}
+          type="button"
+          disabled={v.pending}
+          aria-label={THUMB_LABEL[k]}
+          aria-pressed={now === k}
+          data-testid={`vote-${section}-${k}`}
+          onClick={() => v.onVote(section, now === k ? null : k)}
+          className={`flex size-11 items-center justify-center rounded-full active:bg-sage-100 ${
+            now === k ? 'text-sage-700' : 'text-ink-muted'
+          }`}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill={now === k ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+            className={k === 'down' ? 'rotate-180' : ''}
+          >
+            <path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.3l-1 6.5a2 2 0 0 1-2 1.7H7" />
+          </svg>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -265,6 +334,11 @@ function Headline({ d, n, lines }: { d: ReportData; n: ReportNarrative | null; l
               {h}
             </p>
           ))}
+          {n?.summary && (
+            <div className="flex justify-end">
+              <Thumbs section="story" />
+            </div>
+          )}
         </div>
       )}
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

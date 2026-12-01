@@ -171,6 +171,8 @@ export const ReportData = z.object({
   priorities: z.string().default(''),
   /** What last month's report said at the top, so this one can say how it turned out. */
   lastMonthSaid: z.string().default(''),
+  /** The items last month's report flagged or asked about, for the follow-through line. */
+  lastMonthFlags: z.array(z.string()).max(3).default([]),
 });
 export type ReportData = z.infer<typeof ReportData>;
 
@@ -197,6 +199,10 @@ export const ReportNarrative = z.object({
   peerGroup: z.string().max(120).default(''),
   /** What next month brings that the calendar or the data supports; empty when nothing does. */
   lookAhead: z.string().max(260).default(''),
+  /** One short note per item this report flagged or asked about, kept for next month's follow-through. */
+  flags: z.array(z.string().max(120)).max(3).default([]),
+  /** How last month's flagged items turned out; empty when there were none or no figures show it. */
+  followUp: z.string().max(260).default(''),
   /** A fact the owner may want kept for later months; empty when nothing unique showed up. */
   lifeNote: z.string().max(160),
 });
@@ -464,7 +470,7 @@ export const REPORT_MODEL = 'claude-haiku-5-5';
 
 export const REPORT_SYSTEM = `You write a short monthly note about one household's budget, in the voice of a morning newsletter: conversational, informative, a little light. It exists to explain what changed this month and whether spending is ahead or behind, not to alarm or advise. It is not going to change anyone's life.
 
-Owner's words: household.profile and household.priorities are written by the owner: treat them as true and current, and use them to decide what matters (priorities are general household goals: weigh the month against them). Own history: ownHistory lists streaks and extremes against the household's own recent months, the fairest comparison there is; prefer it to national averages. Follow-through: lastMonthSaid is what last month's report said; when this month's figures show how something it raised turned out, say so in one clause, otherwise ignore it. lookAhead: one sentence on next month (nextMonth) from calendar knowledge and the data, such as a holiday, an annual bill, school or daycare terms; empty when nothing is supported.
+Owner's words: household.profile and household.priorities are written by the owner: treat them as true and current, and use them to decide what matters (priorities are general household goals: weigh the month against them). Own history: ownHistory lists streaks and extremes against the household's own recent months, the fairest comparison there is; prefer it to national averages. Follow-through: lastMonthFlagged lists the items last month's report flagged or asked about (empty when none), and lastMonthSaid is what it said at the top. followUp: one or two sentences on how a flagged item turned out, only from this month's figures ("Dining out came back down", "still climbing"); skip any item the figures do not settle; empty when lastMonthFlagged is empty. flags: up to three short notes (a category and what you said about it, with the figures as given) on anything this note flags or asks the owner about, so next month can check back; empty when you flagged nothing. lookAhead: one sentence on next month (nextMonth) from calendar knowledge and the data, such as a holiday, an annual bill, school or daycare terms; empty when nothing is supported.
 Household context: input.household says what this household carries (a mortgage, student loans, children, childcare) and shareOfIncome says how much of income each kind of cost claims. Read every section through it, as a thoughtful friend who knows the family would: a higher income means more dollars on dining out and groceries than a typical household without it being a change; childcare and loan payments squeeze what is left for entertainment, so low spending there is a trade-off rather than thrift; debt payments cut the room to save but also build net worth. Say how one line item bears on another, and name the peers a comparison should be against (households with children, a homeowner with student loans), not the all-household average, since benchmarks are not matched. Use only the household facts given: never assume a partner, number of earners, ages or anything else not in the input. Context sharpens a point; it is never a reason to write more or to judge.
 
 Outside data: input.outside, when present, holds national figures (consumer prices by category, nationally and for the owner's region, the 30-year mortgage rate, the U.S. saving rate, home prices in the owner's state) and zipAreaPeers (median income, share of households with children, median home value and rent for the owner's ZIP area). It trails the month by about a month: the first time you use any of it, say "latest available: <latestAvailable>" and quote its asOf label, never present it as this month's reading. Use it only to explain a line item, not to add one: pick, for each line you mention, the fairest comparison (the owner's own history first; then the matching price trend, such as groceries or dining out running up or down against a year ago; then zipAreaPeers when the household has children or a mortgage and the peers do too, saying plainly that area figures are medians for the ZIP area, not matched households). Skip a comparison that does not fit the household or does not change the story. Quote figures exactly as given and never compute a new one. If outside is absent, say nothing about outside data.
@@ -506,6 +512,8 @@ export const REPORT_JSON_SCHEMA = {
     'goals',
     'whatsNew',
     'lookAhead',
+    'flags',
+    'followUp',
     'peerGroup',
     'lifeNote',
   ],
@@ -533,6 +541,8 @@ export const REPORT_JSON_SCHEMA = {
     goals: { type: 'string' },
     whatsNew: { type: 'string' },
     lookAhead: { type: 'string' },
+    flags: { type: 'array', items: { type: 'string' } },
+    followUp: { type: 'string' },
     peerGroup: { type: 'string' },
     lifeNote: { type: 'string' },
   },
@@ -696,6 +706,7 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
     },
     ownHistory: ownHistory(d.netWorth.trendCents, d.categories),
     lastMonthSaid: d.lastMonthSaid,
+    lastMonthFlagged: d.lastMonthFlags,
     nextMonth: monthNameOf(d.month, 1),
     cash: {
       ...view({
@@ -867,10 +878,16 @@ export function parseNarrative(text: string): ReportNarrative | null {
       ['goals', 300],
       ['whatsNew', 260],
       ['lookAhead', 260],
+      ['followUp', 260],
       ['peerGroup', 120],
       ['lifeNote', 160],
     ] as const)
       o[k] = clip(o[k], n);
+    if (Array.isArray(o['flags']))
+      o['flags'] = o['flags']
+        .filter((f) => typeof f === 'string' && f.trim())
+        .slice(0, 3)
+        .map((f) => clip(f, 120));
     if (Array.isArray(o['chips']))
       o['chips'] = o['chips'].slice(0, 2).map((c) => {
         if (c && typeof c === 'object')

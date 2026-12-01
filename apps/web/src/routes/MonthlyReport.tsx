@@ -4,6 +4,7 @@ import { MonthlyReportBody } from '../components/MonthlyReportBody';
 import { Skeleton } from '../components/primitives/Skeleton';
 import { addMonths, monthName } from '../lib/dates';
 import {
+  useMe,
   useMonthlyReport,
   useSetMonthlyReport,
   useToday,
@@ -31,8 +32,11 @@ function Finished({ month }: { month: string }) {
   const q = useMonthlyReport(month);
   const write = useWriteMonthlySummary();
   const set = useSetMonthlyReport();
+  const me = useMe().data;
   if (!q.data) return <Skeleton className="mt-4 h-64 w-full" />;
   const { report, keySet, lifeNotes } = q.data;
+  const votes = me?.settings.monthlyReport.votes ?? {};
+  const mine = votes[month] ?? {};
   const proposed = report.narrative?.lifeNote ?? '';
   // A note is offered once per month: kept or dismissed, it is not offered again.
   const decide = (status: 'kept' | 'dismissed') =>
@@ -45,6 +49,15 @@ function Finished({ month }: { month: string }) {
   return (
     <MonthlyReportBody
       report={report}
+      voting={{
+        votes: mine,
+        pending: set.isPending,
+        onVote: (section, vote) => {
+          const next = Object.fromEntries(Object.entries(mine).filter(([k]) => k !== section));
+          if (vote) Object.assign(next, { [section]: vote });
+          set.mutate({ votes: { ...votes, [month]: next } });
+        },
+      }}
       controls={
         keySet
           ? {
