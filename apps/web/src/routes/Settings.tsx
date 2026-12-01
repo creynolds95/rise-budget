@@ -482,6 +482,7 @@ function AlertsSection() {
 
 const PUSH_ROWS: { key: keyof PushSettings; label: string }[] = [
   { key: 'recap', label: 'Weekly recap' },
+  { key: 'monthlyReport', label: 'Monthly Brief is ready' },
   { key: 'missedBill', label: 'Bill didn’t charge' },
   { key: 'bankTrouble', label: 'Bank sync needs a look' },
   ...ALERT_ROWS.map(({ key, label }) => ({ key, label })),
