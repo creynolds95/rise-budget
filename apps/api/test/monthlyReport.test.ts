@@ -196,6 +196,48 @@ describe('monthly report: the model call', () => {
     expect(r?.narrative.movers).toBe('');
   });
 
+  it('stores the newsletter shape, checks every block, and sends the schema and calendar', async () => {
+    const brief = {
+      story: {
+        title: 'A steady month',
+        lead: 'A steady month, with little to report.',
+        points: [
+          { label: "What's the point?", text: 'Nothing changes your plan.' },
+          { label: 'Zoom out:', text: 'Rents were up $123,456.' },
+        ],
+        aside: 'Like a quiet Sunday.',
+      },
+      saving: { title: 'Bad', lead: 'You saved $999,999.', points: [], aside: '' },
+      spending: { title: '', lead: '', points: [], aside: '' },
+      peers: { title: '', lead: '', points: [], aside: '' },
+      prices: { title: '', lead: '', points: [], aside: '' },
+      quickHits: [{ lead: 'Loans on track', text: 'Nothing to add.' }],
+      calendar: [{ when: 'Oct 12', text: 'Columbus Day.' }],
+      question: 'What would you like more of next month?',
+      flags: [],
+      followUp: '',
+      peerGroup: '',
+      lifeNote: '',
+    };
+    const { f, sent } = fakeFetch({ model: () => modelReply(JSON.stringify(brief)) });
+    const { u } = await seed();
+    const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null);
+    const r = await generateNarrative('k', data, f);
+    const n = r?.narrative;
+    expect(n?.story.lead).toBe('A steady month, with little to report.');
+    expect(n?.summary).toBe(n?.story.lead);
+    expect(n?.story.points.map((p) => p.label)).toEqual(["What's the point?"]);
+    expect(n?.saving.lead).toBe('');
+    expect(n?.quickHits).toHaveLength(1);
+    expect(n?.calendar[0]?.when).toBe('Oct 12');
+    expect(n?.question).toBe('What would you like more of next month?');
+    // The number check dropped something, so it asked again.
+    expect(sent).toHaveLength(2);
+    const body = JSON.parse(sent[0] as string);
+    expect(body.output_config.format.schema.required).toContain('story');
+    expect(body.messages[0].content).toContain('Columbus Day');
+  });
+
   it('clips an over-long answer at a sentence end', async () => {
     const long = `${'A steady month. '.repeat(40)}`.trim();
     const { f } = fakeFetch({

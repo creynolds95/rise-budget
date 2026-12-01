@@ -93,13 +93,11 @@ try {
       if (!narrative) throw new Error(`${narPath} does not fit the narrative schema`);
     }
     const label = flag('label');
-    const { MonthlyReportBody } = await server.ssrLoadModule(
-      '/src/components/MonthlyReportBody.tsx',
-    );
+    const { MonthlyBrief } = await server.ssrLoadModule('/src/components/MonthlyBrief.tsx');
     const { monthName } = await server.ssrLoadModule('/src/lib/dates.ts');
     const css = (await server.ssrLoadModule('/src/styles.css?inline')).default;
     const body = renderToStaticMarkup(
-      createElement(MonthlyReportBody, {
+      createElement(MonthlyBrief, {
         report: { month: data.month, generatedAt: null, model: label ?? null, data, narrative },
       }),
     );
