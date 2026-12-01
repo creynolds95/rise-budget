@@ -376,6 +376,7 @@ export async function computeReportData(
     yoy: yoyNotes(curRows, lyRows),
     weather: ext?.weather ?? null,
     gas: ext?.gas ?? null,
+    outside: ext?.outside ?? null,
     lifeNotes: [...opts.lifeNotes],
     profile: opts.profile ?? '',
     priorities: opts.priorities ?? '',
@@ -546,11 +547,19 @@ export async function runMonthlyReportCron(
 /** The report's options from the owner's settings and the deployment's keys. */
 export function contextOptions(
   settings: Pick<UserSettings, 'monthlyReport' | 'savings' | 'follow' | 'retirement' | 'debt'>,
-  eiaKey: string | undefined,
+  keys: {
+    eia?: string | undefined;
+    fred?: string | undefined;
+    bls?: string | undefined;
+    census?: string | undefined;
+  },
 ): ReportOptions {
   return {
     zip: settings.monthlyReport.zip,
-    eiaKey,
+    eiaKey: keys.eia,
+    fredKey: keys.fred,
+    blsKey: keys.bls,
+    censusKey: keys.census,
     lifeNotes: settings.monthlyReport.lifeNotes
       .filter((n) => n.status === 'kept')
       .map((n) => n.text),

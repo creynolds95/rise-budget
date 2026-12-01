@@ -237,7 +237,12 @@ async function monthlyReportStep(
     window,
     fetch,
     {
-      ...contextOptions(user.settings, env.EIA_API_KEY),
+      ...contextOptions(user.settings, {
+        eia: env.EIA_API_KEY,
+        fred: env.FRED_API_KEY,
+        bls: env.BLS_API_KEY,
+        census: env.CENSUS_API_KEY,
+      }),
       // The 1st's tick waits for a sync after local midnight (1 am at the latest, Central).
       ...(window === 'first'
         ? { syncedSince: `${now.toISOString().slice(0, 8)}01T06:00:00Z` }

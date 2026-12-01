@@ -12,6 +12,7 @@ import {
   ReportSplit,
 } from './plan';
 import { SAVINGS_BENCHMARK } from './benchmarks';
+import { ReportOutside, type OutsidePrice, type OutsideRate } from './outside';
 import {
   REPORT_CONFIG,
   ReportGas,
@@ -28,6 +29,7 @@ export * from './benchmarks';
 export * from './changelog';
 export * from './csv';
 export * from './context';
+export * from './outside';
 export * from './plan';
 
 /**
@@ -146,6 +148,8 @@ export const ReportData = z.object({
   weather: ReportWeather.nullable().default(null),
   /** Regional regular-gas price; null with no ZIP, no EIA key or no answer. */
   gas: ReportGas.nullable().default(null),
+  /** National rates and prices (FRED) and the ZIP area's makeup (Census); null with no keys or answers. */
+  outside: ReportOutside.nullable().default(null),
   /** Facts the owner confirmed about their life in earlier months. */
   lifeNotes: z.array(z.string()).default([]),
   /** The owner's own words about the household and its goals (Settings); empty when unset. */
@@ -446,6 +450,8 @@ export const REPORT_SYSTEM = `You write a short monthly note about one household
 
 Owner's words: household.profile and household.priorities are written by the owner: treat them as true and current, and use them to decide what matters (priorities are general household goals: weigh the month against them). Own history: ownHistory lists streaks and extremes against the household's own recent months, the fairest comparison there is; prefer it to national averages. Follow-through: lastMonthSaid is what last month's report said; when this month's figures show how something it raised turned out, say so in one clause, otherwise ignore it. lookAhead: one sentence on next month (nextMonth) from calendar knowledge and the data, such as a holiday, an annual bill, school or daycare terms; empty when nothing is supported.
 Household context: input.household says what this household carries (a mortgage, student loans, children, childcare) and shareOfIncome says how much of income each kind of cost claims. Read every section through it, as a thoughtful friend who knows the family would: a higher income means more dollars on dining out and groceries than a typical household without it being a change; childcare and loan payments squeeze what is left for entertainment, so low spending there is a trade-off rather than thrift; debt payments cut the room to save but also build net worth. Say how one line item bears on another, and name the peers a comparison should be against (households with children, a homeowner with student loans), not the all-household average, since benchmarks are not matched. Use only the household facts given: never assume a partner, number of earners, ages or anything else not in the input. Context sharpens a point; it is never a reason to write more or to judge.
+
+Outside data: input.outside, when present, holds national figures (consumer prices by category, nationally and for the owner's region, the 30-year mortgage rate, the U.S. saving rate, home prices in the owner's state) and zipAreaPeers (median income, share of households with children, median home value and rent for the owner's ZIP area). It trails the month by about a month: the first time you use any of it, say "latest available: <latestAvailable>" and quote its asOf label, never present it as this month's reading. Use it only to explain a line item, not to add one: pick, for each line you mention, the fairest comparison (the owner's own history first; then the matching price trend, such as groceries or dining out running up or down against a year ago; then zipAreaPeers when the household has children or a mortgage and the peers do too, saying plainly that area figures are medians for the ZIP area, not matched households). Skip a comparison that does not fit the household or does not change the story. Quote figures exactly as given and never compute a new one. If outside is absent, say nothing about outside data.
 Facts: you are given figures and context in the input, and nothing else. Every number, amount, date, season, holiday and cause you write must come from the input or be plain calendar knowledge about that month. Quote the formatted strings (fields ending Usd, Pct, or temperatures) exactly as given: never round, convert, add, subtract or invent a figure. If the input does not show why something moved, say what moved and do not guess why.
 Skip, don't pad: every field is a string you may leave empty (""). Leave a section empty when there is no real insight. An empty section beats a filler one.
 summary: the story of the month, two to four short sentences at the very top, written to the owner ("you", "your"), not about a "household" in the abstract. Open with a real win when there is one (loan balance down, a streak or best month in ownHistory, a goal reached). Then connect the pieces: how one line bears on another and on the profile, such as childcare and loan payments leaving less to save, or a higher income explaining larger food dollars. Lead with whatever is most notable: a one-off expense (see spikes), a notable change, a big savings or debt payoff month. Skip anything unremarkable; if nothing stands out, say so in one short sentence. Not a list of numbers.
@@ -519,6 +525,65 @@ type TempsLike = { avgHighF: number; avgLowF: number; maxF: number; minF: number
 function warmer(now: number, then: number): string {
   const d = now - then;
   return d === 0 ? 'no different' : `${Math.abs(d)}°F ${d > 0 ? 'warmer' : 'colder'}`;
+}
+
+const monthLabel = (iso: string): string =>
+  `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''} ${iso.slice(0, 4)}`;
+const dayLabel = (iso: string): string =>
+  `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
+const movedPct = (bp: number | null): string | null =>
+  bp === null
+    ? null
+    : Math.round(bp / 10) === 0
+      ? 'unchanged'
+      : `${bp > 0 ? 'up' : 'down'} ${formatPct(Math.abs(bp))}`;
+
+/** The newest monthly reading the outside data holds: the month the report must call "latest". */
+export function outsideLatestMonth(o: ReportOutside | null): string | null {
+  if (!o) return null;
+  const dates = [
+    ...o.prices.map((p) => p.asOf),
+    ...o.regionalPrices.map((p) => p.asOf),
+    ...(o.savingsRate ? [o.savingsRate.asOf] : []),
+  ];
+  const newest = dates.sort().pop();
+  return newest ? monthLabel(newest) : null;
+}
+
+/** Outside figures as the model sees them: every number with its "as of" label, no series ids. */
+export function outsideView(o: ReportOutside, fmt: (cents: number) => string) {
+  const rate = (r: OutsideRate | null, weekly: boolean) =>
+    r && {
+      asOf: weekly ? `week of ${dayLabel(r.asOf)}` : monthLabel(r.asOf),
+      now: formatPct(r.bp),
+      previous: r.prevBp === null ? null : formatPct(r.prevBp),
+      yearAgo: r.yearAgoBp === null ? null : formatPct(r.yearAgoBp),
+    };
+  const price = (p: OutsidePrice) => ({
+    label: p.label,
+    asOf: monthLabel(p.asOf),
+    vsYearAgo: movedPct(p.yoyBp),
+    vsPreviousReading: movedPct(p.momBp),
+  });
+  const a = o.area;
+  return {
+    latestAvailable: outsideLatestMonth(o),
+    note: 'Outside figures trail the report month by about a month. Say "latest available: <month>" the first time you use one, and quote its asOf label.',
+    usSavingsRate: rate(o.savingsRate, false),
+    mortgage30yr: rate(o.mortgage30, true),
+    consumerPrices: o.prices.map(price),
+    regionalPrices: o.regionalPrices.map(price),
+    homePrices: o.homePrices && price(o.homePrices),
+    zipAreaPeers: a && {
+      survey: `${a.year} American Community Survey 5-year estimates for the owner's ZIP area`,
+      medianHouseholdIncome: fmt(a.medianHouseholdIncomeCents),
+      medianFamilyIncome:
+        a.medianFamilyIncomeCents === null ? null : fmt(a.medianFamilyIncomeCents),
+      householdsWithChildrenPct: a.kidsShareBp === null ? null : formatPct(a.kidsShareBp),
+      medianHomeValue: a.medianHomeValueCents === null ? null : fmt(a.medianHomeValueCents),
+      medianMonthlyRent: a.medianRentCents === null ? null : fmt(a.medianRentCents),
+    },
+  };
 }
 
 /**
@@ -673,8 +738,11 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
       basis: sv.basis,
       context: {
         goalPct: formatPct(SAVINGS_BENCHMARK.goalBp),
-        usAveragePct: formatPct(SAVINGS_BENCHMARK.usAverageBp),
-        usAverageAsOf: SAVINGS_BENCHMARK.usAverageAsOf,
+        // The live reading when FRED answered; the dated fallback otherwise.
+        usAveragePct: formatPct(d.outside?.savingsRate?.bp ?? SAVINGS_BENCHMARK.usAverageBp),
+        usAverageAsOf: d.outside?.savingsRate
+          ? monthLabel(d.outside.savingsRate.asOf)
+          : SAVINGS_BENCHMARK.usAverageAsOf,
         household: householdFacts(
           pr?.debt ?? [],
           d.categories.map((c) => c.name),
@@ -690,6 +758,7 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
     },
     weather,
     gas,
+    outside: d.outside && outsideView(d.outside, fmt),
     goals: d.goals.map(view),
     whatsNew: d.whatsNew.map((e) => e.text),
     lifeNotes: d.lifeNotes,

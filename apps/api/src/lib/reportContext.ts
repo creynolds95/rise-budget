@@ -8,6 +8,19 @@ import {
   type ReportWeather,
   type WeatherDay,
 } from '@rise/shared/report';
+import {
+  CENSUS_VARS,
+  FRED_SERIES,
+  blsRegionOf,
+  homePriceSeries,
+  parseBls,
+  parseCensus,
+  parseFred,
+  priceOf,
+  rateOf,
+  type OutsideArea,
+  type ReportOutside,
+} from '@rise/shared/report';
 import { addPeriods, periodEnd, periodStart } from '@rise/shared/budget';
 
 /**
@@ -144,27 +157,201 @@ export async function fetchGas(
   }
 }
 
+/** One FRED series, oldest first, or null on any failure. Only the series id and the key leave. */
+async function fredSeries(
+  id: string,
+  from: string,
+  to: string,
+  apiKey: string,
+  fetcher: typeof fetch,
+) {
+  try {
+    const q = new URLSearchParams({
+      series_id: id,
+      api_key: apiKey,
+      file_type: 'json',
+      observation_start: from,
+      observation_end: to,
+    });
+    const res = await fetcher(`https://api.stlouisfed.org/fred/series/observations?${q}`, {
+      cf: { cacheTtl: 86_400, cacheEverything: true },
+    });
+    if (!res.ok) return null;
+    return parseFred(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * BLS API v2 (registered key): several series in one POST, so regional prices cost one call.
+ * Only series ids, years and the key leave. Null on any failure; FRED then covers the national ones.
+ */
+export async function fetchBls(
+  ids: readonly string[],
+  month: string,
+  apiKey: string,
+  fetcher: typeof fetch,
+) {
+  try {
+    const res = await fetcher('https://api.bls.gov/publicAPI/v2/timeseries/data/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        seriesid: ids,
+        startyear: String(Number(month.slice(0, 4)) - 2),
+        endyear: month.slice(0, 4),
+        registrationkey: apiKey,
+      }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { status?: unknown };
+    if (body.status !== 'REQUEST_SUCCEEDED') return null;
+    return parseBls(body);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * National figures from FRED, read as of the report month's end (a past month never sees later
+ * data). Each series fails on its own: whatever answered is kept.
+ */
+export async function fetchFred(
+  state: string | null,
+  month: string,
+  today: string,
+  apiKey: string,
+  fetcher: typeof fetch,
+  blsKey?: string,
+): Promise<Omit<ReportOutside, 'area'>> {
+  const end = periodEnd(month) < today ? periodEnd(month) : today;
+  // Two and a half years back is enough for a year-ago reading from the latest one.
+  const from = periodStart(addPeriods(month, -30));
+  const get = (id: string) => fredSeries(id, from, end, apiKey, fetcher);
+  const hpi = state ? homePriceSeries(state) : null;
+  const region = state ? blsRegionOf(state) : null;
+  const national = FRED_SERIES.prices;
+  const bls = blsKey
+    ? await fetchBls(
+        [...national.map((p) => p.id), ...(region?.series ?? []).map((s) => s.id)],
+        month,
+        blsKey,
+        fetcher,
+      )
+    : null;
+  const [saving, mortgage, home, ...prices] = await Promise.all([
+    get(FRED_SERIES.savingsRate),
+    get(FRED_SERIES.mortgage30),
+    hpi ? get(hpi) : null,
+    // BLS first; any national series it did not return comes from FRED.
+    ...national.map((p) => {
+      const b = bls?.get(p.id);
+      return b && b.length > 0 ? b : get(p.id);
+    }),
+  ]);
+  return {
+    // Monthly series trail by a month or more; the weekly mortgage rate by days.
+    savingsRate: saving ? rateOf(saving, end, 20) : null,
+    mortgage30: mortgage ? rateOf(mortgage, end, 10) : null,
+    // Quarterly: a year-ago reading sits within a few weeks of the date a year earlier.
+    homePrices:
+      home && state ? priceOf(`Home prices in ${state.toUpperCase()}`, home, end, 20) : null,
+    regionalPrices: (region?.series ?? []).flatMap((x) => {
+      const pts = bls?.get(x.id);
+      const r = pts ? priceOf(x.label, pts, end, 20) : null;
+      return r ? [r] : [];
+    }),
+    prices: national.flatMap((p, i) => {
+      const pts = prices[i];
+      const r = pts ? priceOf(p.label, pts, end, 20) : null;
+      return r ? [r] : [];
+    }),
+  };
+}
+
+/**
+ * The Census's ACS 5-year estimates for the owner's ZIP area. The latest release is the survey
+ * year two years back, and a year not yet published answers 404, so step back until one does.
+ * Annual data: cached for a year.
+ */
+export async function fetchCensus(
+  zip: string,
+  today: string,
+  apiKey: string,
+  fetcher: typeof fetch,
+): Promise<OutsideArea | null> {
+  const thisYear = Number(today.slice(0, 4));
+  for (const year of [thisYear - 1, thisYear - 2, thisYear - 3]) {
+    try {
+      const q = new URLSearchParams({
+        get: CENSUS_VARS.join(','),
+        for: `zip code tabulation area:${zip}`,
+        key: apiKey,
+      });
+      const res = await fetcher(`https://api.census.gov/data/${year}/acs/acs5?${q}`, {
+        cf: { cacheTtl: 86_400 * 365, cacheEverything: true },
+      });
+      if (!res.ok) continue;
+      const area = parseCensus(await res.json(), year);
+      if (area) return area;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export interface ContextOptions {
   /** Five digits, or empty for none. */
   zip: string;
   /** EIA key for gas prices; without it the gas section is left out. */
   eiaKey?: string | undefined;
+  /** FRED key for national rates and prices; without it that context is left out. */
+  fredKey?: string | undefined;
+  /** BLS key (API v2) for category and regional prices; FRED covers national ones without it. */
+  blsKey?: string | undefined;
+  /** Census key for the ZIP area's income and household makeup. */
+  censusKey?: string | undefined;
   /** Facts the owner confirmed in earlier months. */
   lifeNotes: readonly string[];
 }
+
+const hasOutside = (o: ReportOutside): boolean =>
+  Boolean(
+    o.savingsRate ||
+    o.mortgage30 ||
+    o.prices.length ||
+    o.regionalPrices.length ||
+    o.homePrices ||
+    o.area,
+  );
 
 export async function fetchContext(
   o: ContextOptions,
   month: string,
   today: string,
   fetcher: typeof fetch,
-): Promise<{ weather: ReportWeather | null; gas: ReportGas | null }> {
-  if (!/^\d{5}$/.test(o.zip)) return { weather: null, gas: null };
-  const place = await lookupZip(o.zip, fetcher);
-  if (!place) return { weather: null, gas: null };
-  const [weather, gas] = await Promise.all([
-    fetchWeather(place, month, today, fetcher),
-    o.eiaKey ? fetchGas(place.state, month, today, o.eiaKey, fetcher) : null,
+): Promise<{
+  weather: ReportWeather | null;
+  gas: ReportGas | null;
+  outside: ReportOutside | null;
+}> {
+  const zip = /^\d{5}$/.test(o.zip) ? o.zip : '';
+  const place = zip ? await lookupZip(zip, fetcher) : null;
+  const [weather, gas, fred, area] = await Promise.all([
+    place ? fetchWeather(place, month, today, fetcher) : null,
+    place && o.eiaKey ? fetchGas(place.state, month, today, o.eiaKey, fetcher) : null,
+    o.fredKey ? fetchFred(place?.state ?? null, month, today, o.fredKey, fetcher, o.blsKey) : null,
+    zip && o.censusKey ? fetchCensus(zip, today, o.censusKey, fetcher) : null,
   ]);
-  return { weather, gas };
+  const outside: ReportOutside = {
+    savingsRate: fred?.savingsRate ?? null,
+    mortgage30: fred?.mortgage30 ?? null,
+    prices: fred?.prices ?? [],
+    regionalPrices: fred?.regionalPrices ?? [],
+    homePrices: fred?.homePrices ?? null,
+    area,
+  };
+  return { weather, gas, outside: hasOutside(outside) ? outside : null };
 }

@@ -56,7 +56,7 @@ monthlyReport.get('/', async (c) => {
             today,
             goals,
             null,
-            contextOptions(user.settings, undefined),
+            contextOptions(user.settings, {}),
           ),
           narrative: null,
         };
@@ -107,7 +107,12 @@ monthlyReport.post('/generate', async (c) => {
     today,
     goals,
     fetch,
-    contextOptions(user.settings, c.env.EIA_API_KEY),
+    contextOptions(user.settings, {
+      eia: c.env.EIA_API_KEY,
+      fred: c.env.FRED_API_KEY,
+      bls: c.env.BLS_API_KEY,
+      census: c.env.CENSUS_API_KEY,
+    }),
   );
   if (!ok) throw new AppError(502, 'INTERNAL', 'The summary could not be written. Try again.');
   return c.json({ ok: true as const });
