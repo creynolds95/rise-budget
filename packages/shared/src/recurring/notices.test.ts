@@ -15,6 +15,7 @@ const ALL: PushSettings = {
   toReview: true,
   paycheck: true,
   manualLoan: true,
+  monthlyReport: true,
 };
 const series = (p: Partial<NoticeInputs['series'][number]> = {}) => ({
   id: 's1',

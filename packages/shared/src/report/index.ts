@@ -829,6 +829,21 @@ export function figuresDrift(
 }
 
 /** Validate and trim model output; null when it doesn't fit the schema. */
+/**
+ * The opening sentence of the written story, for a notification line. Whole sentence only:
+ * when the first one is too long to fit, it is cut at a word with an ellipsis. Empty when there
+ * is no story.
+ */
+export function firstSentence(summary: string, max = 140): string {
+  const text = summary.trim().replace(/\s+/g, ' ');
+  if (!text) return '';
+  const end = /[.!?](?=\s|$)/.exec(text);
+  const one = end ? text.slice(0, end.index + 1) : text;
+  if (one.length <= max) return one;
+  const cut = one.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).replace(/[\s,;:.-]+$/, '')}…`;
+}
+
 export function parseNarrative(text: string): ReportNarrative | null {
   let json: unknown;
   try {
