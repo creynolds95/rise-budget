@@ -119,7 +119,10 @@ function CategoryDetailBody({
   const tol = applyTolerance(row);
   const remainingCents = isIncome ? row.availableCents - earnedCents : tol.remainingCents;
   const list = txns.data?.pages.flatMap((p) => p.items) ?? [];
-  const yearly = yearBars(history.data ?? [], month);
+  const yearly = yearBars(
+    history.data ?? [],
+    month > today.slice(0, 7) ? month : today.slice(0, 7),
+  );
   const bars = isIncome ? earnedBars(yearly) : yearly;
   const name = monthName(month, false);
 
