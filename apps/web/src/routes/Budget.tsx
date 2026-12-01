@@ -585,7 +585,7 @@ function BudgetRow({
   };
   return (
     <li className="gutter border-b border-hairline last:border-b-0">
-      <div className="flex items-center gap-2 pt-1">
+      <div className="flex items-center gap-2 pt-1.5">
         <Link
           to={to}
           onClick={open}
@@ -638,7 +638,7 @@ function BudgetRow({
           </span>
         </span>
       </div>
-      <Link to={to} onClick={open} tabIndex={-1} aria-hidden className="block pb-2.5">
+      <Link to={to} onClick={open} tabIndex={-1} aria-hidden className="block pb-3">
         {kind === 'income' ? (
           <FillBar filledCents={earnedCents} targetCents={row.availableCents} tick={null} />
         ) : (

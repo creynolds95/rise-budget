@@ -86,7 +86,7 @@ export function TxnRow({
         role="checkbox"
         aria-checked={!!selected}
         onClick={onToggle}
-        className={`flex min-h-12 w-full items-center gap-3 border-b border-hairline py-1.5 text-left ${t.isPending ? 'italic' : ''}`}
+        className={`flex min-h-13 w-full items-center gap-3 border-b border-hairline py-1.5 text-left ${t.isPending ? 'italic' : ''}`}
       >
         <span
           aria-hidden
@@ -113,7 +113,7 @@ export function TxnRow({
   }
   return (
     <div
-      className={`flex min-h-12 items-center justify-between gap-3 border-b border-hairline py-1.5 ${t.isPending ? 'italic' : ''}`}
+      className={`flex min-h-13 items-center justify-between gap-3 border-b border-hairline py-1.5 ${t.isPending ? 'italic' : ''}`}
     >
       <Link
         to={to}

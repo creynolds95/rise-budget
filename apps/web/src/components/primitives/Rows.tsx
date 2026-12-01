@@ -43,7 +43,7 @@ export function NavRow({
     <Link
       to={to}
       onClick={isPushRoute(to) ? transitionClick(navigate, to) : undefined}
-      className={`${base} active:bg-sage-100 ${dense ? 'min-h-0 py-2' : ''}`}
+      className={`${base} active:bg-sage-100 ${dense ? 'min-h-0 py-[9px]' : ''}`}
       data-row="nav"
     >
       <span className="min-w-0 text-ink">{label}</span>
