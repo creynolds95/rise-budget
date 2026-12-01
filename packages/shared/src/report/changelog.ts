@@ -19,6 +19,10 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     date: '2026-12-01',
     text: 'Monthly report compares against live national prices, rates and your area (FRED, BLS, Census).',
   },
+  {
+    date: '2026-12-01',
+    text: 'Monthly report compares against households like yours, shows its sources, and flags late changes.',
+  },
 ];
 
 export function changelogFor(month: string): ChangelogEntry[] {

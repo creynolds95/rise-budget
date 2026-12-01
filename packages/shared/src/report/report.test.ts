@@ -18,6 +18,8 @@ import {
   parseNarrative,
   topMovers,
   type ReportData,
+  clipText,
+  figuresDrift,
 } from './index';
 
 // Every figure below is invented.
@@ -223,6 +225,7 @@ describe('narrative', () => {
     goals: 'g',
     whatsNew: 'k',
     lookAhead: '',
+    peerGroup: '',
     lifeNote: '',
   };
   it('accepts a valid object and trims long strings', () => {
@@ -303,6 +306,8 @@ const data: ReportData = {
   profile: '',
   priorities: '',
   lastMonthSaid: '',
+  sources: [],
+  drift: null,
 };
 
 describe('prompt and fallback', () => {
@@ -345,6 +350,18 @@ describe('prompt and fallback', () => {
       prices: [{ label: 'Groceries (food at home)', asOf: '2026-10-01', yoyBp: 310, momBp: -20 }],
       regionalPrices: [],
       homePrices: null,
+      peers: [
+        {
+          name: 'Married couple with children, oldest child 6 to 17',
+          kind: 'household' as const,
+          year: 2024,
+          totalCents: 920_000,
+          housingCents: 300_000,
+          groceriesCents: 80_000,
+          diningOutCents: 50_000,
+          transportationCents: 170_000,
+        },
+      ],
       area: {
         year: 2024,
         medianHouseholdIncomeCents: 8_500_000,
@@ -378,6 +395,33 @@ describe('prompt and fallback', () => {
       // No series ids or raw basis points in what the model sees.
       expect(p).not.toMatch(/CUUR|PSAVERT|STHPI|Bp"/);
     });
+    it('shows the peer groups with formatted figures, and keeps only a name it was shown', () => {
+      const p = buildReportPrompt({ ...data, outside }, usd);
+      expect(p).toContain('"name":"Married couple with children, oldest child 6 to 17"');
+      expect(p).toContain('"housing":"$3000.00"');
+      expect(p).not.toMatch(/CXU|LB0606/);
+      const base = {
+        summary: 'Fine.',
+        chips: [],
+        seasonal: '',
+        movers: '',
+        budget: '',
+        yoy: '',
+        benchmarks: '',
+        netWorth: '',
+        savings: '',
+        goals: '',
+        whatsNew: '',
+        lookAhead: '',
+        lifeNote: '',
+      };
+      const named = (peerGroup: string) =>
+        groundNarrative({ ...base, peerGroup }, p).narrative.peerGroup;
+      expect(named('Married couple with children, oldest child 6 to 17')).toBe(
+        'Married couple with children, oldest child 6 to 17',
+      );
+      expect(named('Retired couples')).toBe('');
+    });
     it('has no outside block without data', () => {
       const p = buildReportPrompt(data, usd);
       expect(p).toContain('"outside":null');
@@ -399,6 +443,7 @@ describe('prompt and fallback', () => {
           goals: '',
           whatsNew: '',
           lookAhead: '',
+          peerGroup: '',
           lifeNote: '',
         }),
       );
@@ -492,5 +537,29 @@ describe('firstSentence', () => {
   });
   it('is empty without a story', () => {
     expect(firstSentence('   ')).toBe('');
+  });
+});
+
+describe('clipping and drift', () => {
+  it('clips at the end of a sentence, not mid-word', () => {
+    const text = 'First point made. Second point goes on and on and on past the limit.';
+    expect(clipText(text, 40)).toBe('First point made.');
+    expect(clipText('Short.', 40)).toBe('Short.');
+  });
+  it('clips at a word with an ellipsis when no sentence ends in reach', () => {
+    const out = clipText('alpha beta gamma delta epsilon zeta', 20);
+    expect(out).toBe('alpha beta gamma…');
+    expect(out.length).toBeLessThanOrEqual(20);
+  });
+  it('flags drift only past the threshold, in either direction', () => {
+    const stored = { spentCents: 300_000, incomeCents: 500_000 };
+    expect(figuresDrift(stored, { spentCents: 304_999, incomeCents: 500_000 })).toBeNull();
+    expect(figuresDrift(stored, { spentCents: 305_000, incomeCents: 500_000 })).toEqual({
+      spentCents: 5_000,
+      incomeCents: 0,
+    });
+    expect(figuresDrift(stored, { spentCents: 290_000, incomeCents: 500_000 })?.spentCents).toBe(
+      -10_000,
+    );
   });
 });

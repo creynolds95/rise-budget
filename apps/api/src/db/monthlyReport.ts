@@ -8,6 +8,8 @@ export interface ReportRow {
   model: string;
   data_json: string;
   narrative_json: string;
+  input_tokens: number;
+  output_tokens: number;
 }
 
 export async function getReportRow(
@@ -17,7 +19,7 @@ export async function getReportRow(
 ): Promise<ReportRow | null> {
   return db
     .prepare(
-      `SELECT period_id, generated_at, model, data_json, narrative_json
+      `SELECT period_id, generated_at, model, data_json, narrative_json, input_tokens, output_tokens
        FROM monthly_report WHERE user_id = ?1 AND period_id = ?2`,
     )
     .bind(userId, periodId)
