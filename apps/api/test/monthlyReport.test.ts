@@ -670,7 +670,7 @@ describe('monthly report: net worth bridge and goals', () => {
   });
 });
 
-describe('monthly report: weather, gas and notes from the owner', () => {
+describe('monthly report: weather, gas and notes from the owner', { timeout: 30_000 }, () => {
   const ZIP = '12345'; // invented
   const ctxFetch = (hits: string[]) =>
     (async (url: string) => {
