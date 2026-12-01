@@ -31,6 +31,7 @@ import {
   useAccounts,
   useCashToPayday,
   useCategories,
+  useSavingsAssignments,
   OPTIONAL_READ,
   useInvalidateMoney,
   useMe,
@@ -56,6 +57,11 @@ export function TransactionDetail() {
   const txn = useTransaction(id);
   const accounts = useAccounts().data ?? [];
   const categories = useCategories().data ?? [];
+  // A savings withdrawal says which category it paid for; read only for savings transactions.
+  const inSavings = Boolean(
+    txn.data?.splits.some((s) => categories.find((c) => c.id === s.categoryId)?.isSavings),
+  );
+  const funds = useSavingsAssignments({ txn: id }, inSavings).data?.[0];
   const patch = usePatchTransaction();
   const me = useMe();
   const invalidate = useInvalidateMoney();
@@ -401,6 +407,15 @@ export function TransactionDetail() {
             ) : (
               <ValueRow label="Category" onClick={() => setPicking(true)}>
                 {t.splits[0] ? catName(t.splits[0].categoryId) : 'Choose…'}
+              </ValueRow>
+            )}
+            {funds && (
+              <ValueRow
+                label="Funds"
+                onClick={() => navigate(`/budget/${funds.categoryId}?m=${funds.periodId}`)}
+              >
+                {catName(funds.categoryId)} · <MoneyText cents={funds.amountCents} />
+                {funds.stale ? ' (no longer a withdrawal)' : ''}
               </ValueRow>
             )}
             <ValueRow label="Tags" onClick={() => setTagging(true)}>

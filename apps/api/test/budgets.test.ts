@@ -37,6 +37,9 @@ const BUDGETS: [path: string, rows: number][] = [
   ['/periods/2026-09', 1_500],
   ['/periods/2029-09', 2_000],
   [`/periods/${M}/reallocations`, 50],
+  // Assignments of savings withdrawals: detail pages only, a handful of rows.
+  [`/savings-assignments?period=${M}`, 50],
+  ['/savings-assignments?category=CAT&period=2026-09', 50],
   ['/transactions', 500],
   ['/transactions?account=ACCT', 500],
   ['/transactions?reviewState=needs_review', 300],

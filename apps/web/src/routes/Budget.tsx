@@ -123,9 +123,9 @@ export function Budget() {
             <SavingsTile
               rows={savingsRows}
               withdrawnCents={p.savings.withdrawnCents}
-              onEdit={(row) => {
-                const category = byId.get(row.categoryId);
-                if (category) plan.open(category, row, p.poolCents);
+              onOpen={(row) => {
+                if (isDesktop) selectCategory(row.categoryId);
+                else navigate(`/budget/${row.categoryId}?m=${month}`);
               }}
             />
           )}
@@ -346,11 +346,11 @@ export function SummaryCard({
 function SavingsTile({
   rows,
   withdrawnCents,
-  onEdit,
+  onOpen,
 }: {
   rows: ViewCategory[];
   withdrawnCents: number;
-  onEdit: (row: ViewCategory) => void;
+  onOpen: (row: ViewCategory) => void;
 }) {
   const planned = rows.reduce((n, r) => n + r.plannedCents, 0);
   const net = rows.reduce((n, r) => n + r.spentCents, 0);
@@ -360,7 +360,7 @@ function SavingsTile({
     <button
       type="button"
       disabled={rows.length !== 1 || !first}
-      onClick={() => first && onEdit(first)}
+      onClick={() => first && onOpen(first)}
       className="mt-3 block w-full rounded-card bg-surface px-4 py-3 text-left shadow-soft active:bg-sage-100"
     >
       <div className="flex items-baseline justify-between gap-2">
