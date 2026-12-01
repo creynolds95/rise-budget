@@ -467,7 +467,7 @@ function GroupSection({
   }, 0);
   const groupOver = remainingTotal < 0;
   return (
-    <section className="mt-3 first:mt-0">
+    <section className="mt-4 first:mt-0">
       <button
         aria-expanded={open}
         onClick={() => setOpen(!open)}
