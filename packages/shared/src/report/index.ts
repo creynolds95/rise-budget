@@ -14,6 +14,7 @@ import {
 import { SAVINGS_BENCHMARK } from './benchmarks';
 import { YearData, YearNarrative } from './year';
 import { calendarFacts } from './calendar';
+import { ReportPlans } from './plans';
 import { ReportOutside, ReportSource, type OutsidePrice, type OutsideRate } from './outside';
 import {
   REPORT_CONFIG,
@@ -34,6 +35,7 @@ export * from './csv';
 export * from './context';
 export * from './outside';
 export * from './plan';
+export * from './plans';
 export * from './year';
 
 /**
@@ -154,6 +156,8 @@ export const ReportData = z.object({
   gas: ReportGas.nullable().default(null),
   /** National rates and prices (FRED) and the ZIP area's makeup (Census); null with no keys or answers. */
   outside: ReportOutside.nullable().default(null),
+  /** What the Debt, Mortgage and Retirement pages hold: rates, PITI, payoff, retirement on-track. */
+  plans: ReportPlans.nullable().default(null),
   /** Which outside sources were tried and which answered, for the page's sources line. */
   sources: z.array(ReportSource).default([]),
   /**
@@ -552,6 +556,8 @@ question: one closing question to the reader, tied to something in this Brief, o
 FOLLOW-THROUGH. lastMonthFlagged lists the items last month's Brief flagged or asked about (empty when none), and lastMonthSaid is what it said at the top. followUp: one or two sentences on how a flagged item turned out, only from this month's figures ("Dining out came back down", "still climbing"); skip any item the figures do not settle; empty when lastMonthFlagged is empty. flags: up to three short notes (a category and what you said about it, with the figures as given) on anything this Brief flags or asks the owner about, so next month can check back; empty when you flagged nothing.
 
 THE OWNER'S WORDS. household.profile and household.priorities are written by the owner: treat them as true and current, and weigh the month against them. Use only the household facts given: never assume a partner, number of earners, ages or anything else not in the input. household says what the household carries (a mortgage, student loans, children, childcare) and shareOfIncome says how much of income each kind of cost claims. Read every section through it as a thoughtful friend would: a higher income means more dollars on dining out and groceries without that being a change; childcare and loan payments squeeze what is left for entertainment, so low spending there is a trade-off, not thrift; debt payments cut the room to save but build net worth. Context sharpens a point; it is never a reason to write more or to judge.
+PLANS. plans holds what the owner entered on the Debt, Mortgage and Retirement pages, and it is the best material for the debt, mortgage and retirement lines (saving, quickHits, the story when one of them is the news). mortgage: the payment's parts (principalInterestUsd, escrowUsd for taxes and insurance, pitiUsd for the whole payment), the interestRate, how much of this month's payment was interest (interestThisMonthUsd), what has been paid so far (principalPaidUsd and interestPaidUsd are estimates: say "about"), the payoff month, and what extra payments save (monthsSooner, interestSavedUsd) and the equity when given. studentDebt: each loan's rate, balance and payoff month, the debt-free month and the interest still ahead. retirement: balance, the projected balance at the goal age in today's dollars, the needed balance, onTrack and onTrackOfTarget, what the projection supports per month against spendTargetUsd, and requiredMonthlyUsd. Say a payoff date as the plan's date ("at the saved payment"), a projection as a projection, and an estimate as an estimate. State what the plans show and how the month moved them; never advise a change to a payment or contribution. Use at most two plan facts per section so the Brief stays light, and skip any that did not move or make a point.
+
 OWN HISTORY FIRST. ownHistory lists streaks and extremes against the household's own recent months, the fairest comparison there is. Compare with the household's own history before a peer group, a peer group before the U.S. average, and quote prices "as of" their date. Benchmarks are all-U.S.-household averages, not matched: use one only when it makes a point, with no percent pairs.
 
 FACTS. You are given figures and context in the input, and nothing else. Every number, amount, date, season, holiday and cause you write must come from the input or be plain calendar knowledge about that month. Quote the formatted strings (fields ending Usd or Pct, and temperatures) exactly as given: never round, convert, add, subtract or invent a figure. If the input does not show why something moved, say what moved and do not guess why. No lists of percentages; use a percent only when it makes a point a dollar figure cannot, and never two in a row.
@@ -660,6 +666,41 @@ export function outsideLatestMonth(o: ReportOutside | null): string | null {
   ];
   const newest = dates.sort().pop();
   return newest ? monthLabel(newest) : null;
+}
+
+const pctOfMilli = (milli: number): string => `${(milli / 1000).toFixed(3).replace(/\.?0+$/, '')}%`;
+
+/** The saved plans as the model sees them: formatted strings, dates as month names, no account ids. */
+export function plansView(
+  p: ReportPlans,
+  fmt: (cents: number) => string,
+  view: (o: object) => Record<string, unknown>,
+) {
+  const period = (s: string | null) => (s ? monthLabel(`${s}-01`) : null);
+  const loan = <T extends { aprMilliPct: number }>(l: T) => {
+    const { aprMilliPct, ...rest } = l;
+    return { ...view(rest), interestRate: pctOfMilli(aprMilliPct) };
+  };
+  const swapPeriods = (o: Record<string, unknown>) => {
+    for (const k of Object.keys(o)) if (k.endsWith('Period')) o[k] = period(o[k] as string | null);
+    return o;
+  };
+  const m = p.mortgage;
+  const r = p.retirement;
+  return {
+    note: "From the owner's Debt, Mortgage and Retirement pages. Dates are when each loan is paid off at the saved payment; the retirement projection is in today's dollars.",
+    mortgage: m && swapPeriods(loan(m)),
+    studentDebt: p.student && {
+      ...swapPeriods(view({ ...p.student, loans: undefined })),
+      loans: p.student.loans.map((l) => swapPeriods(loan(l))),
+    },
+    retirement: r && {
+      ...view({ ...r, onTrackBp: undefined }),
+      onTrackOfTarget: formatPct(r.onTrackBp),
+      onTrack: r.onTrackBp >= 10_000,
+    },
+    totalMortgagePaidSoFarUsd: m ? fmt(m.principalPaidCents + m.interestPaidCents) : null,
+  };
 }
 
 /** Outside figures as the model sees them: every number with its "as of" label, no series ids. */
@@ -877,6 +918,7 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
         shareOfIncome: view(budgetPicture(d.cash.incomeCents, d.split, d.categories)),
       },
     },
+    plans: d.plans && plansView(d.plans, fmt, view),
     progress: pr && {
       debt: pr.debt.map(view),
       retirement: view(pr.retirement),
