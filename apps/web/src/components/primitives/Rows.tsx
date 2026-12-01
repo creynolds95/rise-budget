@@ -26,13 +26,24 @@ export function EditRow({ label, field }: { label: ReactNode; field: ReactNode }
   );
 }
 
-export function NavRow({ label, value, to }: { label: ReactNode; value?: ReactNode; to: string }) {
+export function NavRow({
+  label,
+  value,
+  to,
+  dense = false,
+}: {
+  label: ReactNode;
+  value?: ReactNode;
+  to: string;
+  /** Tighter rows for long lists. */
+  dense?: boolean;
+}) {
   const navigate = useNavigate();
   return (
     <Link
       to={to}
       onClick={isPushRoute(to) ? transitionClick(navigate, to) : undefined}
-      className={`${base} active:bg-sage-100`}
+      className={`${base} active:bg-sage-100 ${dense ? 'min-h-0 py-[9px]' : ''}`}
       data-row="nav"
     >
       <span className="min-w-0 text-ink">{label}</span>
