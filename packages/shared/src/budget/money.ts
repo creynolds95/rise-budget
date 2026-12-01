@@ -48,6 +48,17 @@ export function mulDiv(cents: Cents, num: number, den: number): Cents {
 }
 
 /**
+ * Round cents to whole dollars (still in cents), half away from zero. Matches what the budget
+ * pill shows (`formatCents` with `whole`): 150 -> 200, 149 -> 100, -150 -> -200.
+ */
+export function roundToDollar(cents: Cents): Cents {
+  assertCents(cents);
+  const abs = Math.abs(cents);
+  const rounded = Math.floor((abs + 50) / 100) * 100;
+  return cents < 0 && rounded !== 0 ? -rounded : rounded;
+}
+
+/**
  * Split `total` into integer parts proportional to non-negative integer `weights`,
  * using the largest-remainder method. The parts always sum to exactly `total`.
  * Ties on remainder go to the earlier index, so the result is deterministic.

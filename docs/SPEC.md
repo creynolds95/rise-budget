@@ -77,6 +77,12 @@ carried_out(c, P) = remaining(c, P)   if policy == roll
                   = 0                 otherwise
 ```
 
+**Carry is whole dollars** (owner, 2026-11-30). `remaining` here is worked out at the level the
+budget pill shows: `round(available) − round(spent)`, each rounded to the dollar, half away from
+zero (the same rule as `formatCents`). A $2 plan with a $1.60 charge carries $0, not $0.40, so
+carried amounts are always whole dollars and the rows on screen add up. Cent-level `remaining`
+is still what the category detail shows for the current month; only the carry is rounded.
+
 **Defaults on category creation:** discretionary categories default to `roll`; categories
 flagged `is_bill` default to `return_to_pool`. The user can override either.
 

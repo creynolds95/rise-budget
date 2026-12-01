@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getReportRow } from '../src/db';
 import {
   computeReportData,
@@ -7,7 +7,6 @@ import {
   generateNarrative,
   runMonthlyReportCron,
 } from '../src/lib/monthlyReport';
-import { localToday } from '../src/lib/dates';
 import { call, signedInUser } from './helpers/http';
 
 // Every figure and name below is invented.
@@ -264,11 +263,15 @@ describe('monthly report: the monthly cron step', () => {
 
 describe('monthly report: ready for the Dashboard card', () => {
   it('says nothing until last month is stored, then names it; off switch hides it', async () => {
+    // Pin the clock mid-month: the route reads the owner's local date, so a real clock fails
+    // for a few hours around the 1st, when UTC and local are in different months.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T18:00:00Z'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { u, api } = await seed();
-    const month = localToday('America/Chicago').slice(0, 7);
-    const last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 2, 1))
-      .toISOString()
-      .slice(0, 7);
+    const last = '2026-11';
     expect((await api('GET', '/reports/monthly/ready')).json).toEqual({ ready: null });
     await env.DB.prepare(
       "INSERT INTO monthly_report (user_id, period_id, generated_at, model, data_json, narrative_json) VALUES (?1, ?2, '2026-10-01T16:00:00Z', 'none', '{}', 'null')",

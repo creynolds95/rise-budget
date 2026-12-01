@@ -127,7 +127,8 @@ describe('T21 transactions & splits', () => {
     await s.api('PATCH', `/transactions/${late.json.id}`, { categoryId: s.home.id });
 
     expect(await spentIn(s, '2026-10', s.home.id)).toBe(4_123);
-    expect(await carry()).toBe(20_000 - 4_123);
+    // Carry is at the whole-dollar level: $41.23 counts as $41.
+    expect(await carry()).toBe(20_000 - 4_100);
   });
 
   it('paginates newest first with a stable cursor and filters', async () => {

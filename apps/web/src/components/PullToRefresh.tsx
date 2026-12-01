@@ -83,6 +83,15 @@ async function refreshAll(qc: QueryClient, invalidate: () => Promise<unknown>) {
     );
 }
 
+/** True when something between the touch and the page scroller (the one-screen Dashboard's inner
+ * scroller) is itself scrolled down: a drag down must scroll that back up, not start a pull. */
+function innerScrolled(from: Element | null, sc: HTMLElement): boolean {
+  for (let n = from; n && n !== sc; n = n.parentElement) {
+    if (n.scrollTop > 0) return true;
+  }
+  return false;
+}
+
 const SKIP = '[data-zoomable], [data-no-swipe], input, textarea, select, [role=dialog]';
 
 /**
@@ -146,6 +155,7 @@ export function PullToRefresh({ enabled }: { enabled: boolean }) {
       const el = e.target as Element | null;
       const sc = scroller();
       if (mode === 'loading' || !t || e.touches.length !== 1 || !sc || sc.scrollTop > 0) return;
+      if (innerScrolled(el, sc)) return;
       if (t.clientX <= edgeWidth(window.location.pathname) || el?.closest(SKIP)) return;
       top = sc.getBoundingClientRect().top;
       start = { x: t.clientX, y: t.clientY };
