@@ -181,7 +181,7 @@ async function askYear(
         system: YEAR_SYSTEM,
         messages: [{ role: 'user', content: prompt }],
         output_config: {
-          effort: 'low',
+          effort: 'medium',
           format: { type: 'json_schema', schema: YEAR_JSON_SCHEMA },
         },
       }),
