@@ -446,6 +446,16 @@ export async function computeReportData(
   });
 }
 
+/**
+ * The Brief's answer is long (five sections), so one call can take well over 25 s. A Worker may
+ * wait on an outbound fetch, but Cloudflare drops the owner's request at 100 s, so the whole
+ * model step (both attempts) stays under MODEL_BUDGET_MS.
+ */
+const MODEL_TIMEOUT_MS = 80_000;
+const MODEL_BUDGET_MS = 92_000;
+/** A second attempt needs at least this long to be worth starting. */
+const MIN_RETRY_MS = 25_000;
+
 /** Why the model step failed. Never carries the key or any of the owner's figures. */
 export interface ModelFailure {
   code: 'http' | 'timeout' | 'network' | 'refusal' | 'max_tokens' | 'unreadable' | 'empty';
@@ -497,6 +507,7 @@ async function askModel(
   prompt: string,
   fetcher: typeof fetch,
   sink?: FailureSink,
+  timeoutMs: number = MODEL_TIMEOUT_MS,
 ): Promise<ModelResult | null> {
   const fail = (f: ModelFailure): null => {
     if (sink) sink.failure = f;
@@ -521,7 +532,7 @@ async function askModel(
           format: { type: 'json_schema', schema: REPORT_JSON_SCHEMA },
         },
       }),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => null)) as {
@@ -572,8 +583,11 @@ export async function generateNarrative(
   const score = (r: { narrative: ReportNarrative; dropped: number }) =>
     r.dropped + (r.narrative.summary ? 0 : 1_000);
   let best: (ModelResult & { dropped: number }) | null = null;
+  const started = Date.now();
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await askModel(apiKey, prompt, fetcher, sink);
+    const left = MODEL_BUDGET_MS - (Date.now() - started);
+    if (attempt > 0 && left < MIN_RETRY_MS) break;
+    const r = await askModel(apiKey, prompt, fetcher, sink, Math.min(MODEL_TIMEOUT_MS, left));
     if (!r) break;
     const g = groundNarrative(r.narrative, prompt);
     // Nothing was flagged last month, so there is nothing to follow up on.
