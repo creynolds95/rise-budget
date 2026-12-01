@@ -15,7 +15,7 @@ export function ReportReadyNote() {
   if (!card || !ready) return null;
   return (
     <section
-      aria-label="Monthly report"
+      aria-label="Monthly Brief"
       className="mb-4 flex items-center justify-between gap-2 rounded-card bg-sage-100 pl-4 shadow-soft"
     >
       <Link to={card.to} className="min-h-11 flex-1 py-3 type-body font-semibold text-sage-700">

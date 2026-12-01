@@ -22,7 +22,7 @@ export function MonthlyReportPage() {
   const home = addMonths(thisMonth, -1);
   const month = params.get('m') ?? home;
   const back = backFrom(params.get('from'), { label: 'Dashboard', to: '/' });
-  const settingsTo = `/settings/monthly?from=${encodeURIComponent('Monthly report|/monthly')}`;
+  const settingsTo = `/settings/monthly?from=${encodeURIComponent('Monthly Brief|/monthly')}`;
   const go = (m: string) => {
     const next = new URLSearchParams(params);
     if (m === home) next.delete('m');
@@ -34,11 +34,11 @@ export function MonthlyReportPage() {
       <PageBar>
         <BackLink to={back.to} label={back.label} />
         <h1 className="type-body font-semibold" data-bar-title>
-          Monthly report
+          Monthly Brief
         </h1>
         <Link
           to={settingsTo}
-          aria-label="Monthly report settings"
+          aria-label="Monthly Brief settings"
           onClick={transitionClick(navigate, settingsTo, 'forward')}
           className="-mr-2 flex size-11 items-center justify-center justify-self-end rounded-full active:bg-sage-100"
         >

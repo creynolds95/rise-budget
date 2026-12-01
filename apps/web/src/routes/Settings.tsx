@@ -76,7 +76,7 @@ const SECTIONS = {
   categories: 'Categories',
   investments: 'Investments',
   reports: 'Reports',
-  monthly: 'Monthly report',
+  monthly: 'Monthly Brief',
   rules: 'Rules',
   tags: 'Tags',
   sync: 'Bank sync',
@@ -164,7 +164,7 @@ export function Settings() {
           />
           <Card
             to="/settings/monthly"
-            title="Monthly report"
+            title="Monthly Brief"
             state={
               me ? (me.settings.monthlyReport.profile ? 'Household set' : 'Not set') : undefined
             }
@@ -438,7 +438,7 @@ const ALERT_ROWS: {
 
 const REPORT_ROW = {
   key: 'monthlyReport',
-  label: 'Monthly report ready',
+  label: 'Monthly Brief ready',
   hint: 'A card on the Dashboard on the 1st, until you open or dismiss it',
 } as const;
 
