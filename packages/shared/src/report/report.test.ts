@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BENCHMARKS,
+  REPORT_JSON_SCHEMA,
   benchmarkGroupOf,
   bridgeNetWorth,
   buildBenchmarks,
@@ -16,6 +17,9 @@ import {
   isPrevSparse,
   monthReturnBp,
   parseNarrative,
+  blankNarrative,
+  calendarFacts,
+  isBriefNarrative,
   topMovers,
   type ReportData,
   clipText,
@@ -231,7 +235,7 @@ describe('narrative', () => {
     lifeNote: '',
   };
   it('accepts a valid object and trims long strings', () => {
-    expect(parseNarrative(JSON.stringify(ok))).toEqual(ok);
+    expect(parseNarrative(JSON.stringify(ok))).toEqual({ ...blankNarrative(), ...ok });
     const long = parseNarrative(
       JSON.stringify({
         ...ok,
@@ -404,6 +408,7 @@ describe('prompt and fallback', () => {
       expect(p).toContain('"housing":"$3000.00"');
       expect(p).not.toMatch(/CXU|LB0606/);
       const base = {
+        ...blankNarrative(),
         summary: 'Fine.',
         chips: [],
         seasonal: '',
@@ -568,5 +573,79 @@ describe('clipping and drift', () => {
     expect(figuresDrift(stored, { spentCents: 290_000, incomeCents: 500_000 })?.spentCents).toBe(
       -10_000,
     );
+  });
+});
+
+describe('newsletter narrative', () => {
+  const block = {
+    title: 'Groceries crept, gas slid',
+    lead: 'You spent $1,180 on groceries, up from $980.',
+    points: [{ label: "What's the point?", text: 'Mostly timing.' }],
+    aside: 'Think of it as a thermostat tax.',
+  };
+  const full = {
+    ...blankNarrative(),
+    story: block,
+    quickHits: [{ lead: 'Mortgage steady', text: 'Principal paid down $610.' }],
+    calendar: [{ when: 'Dec 15', text: 'Check the holiday budget.' }],
+    question: 'What would you trim first?',
+  };
+  it('parses the new shape, defaults the old fields, and tells the shapes apart', () => {
+    const n = parseNarrative(JSON.stringify({ ...full, summary: undefined }));
+    expect(n?.story.title).toBe('Groceries crept, gas slid');
+    expect(n?.chips).toEqual([]);
+    expect(isBriefNarrative(n)).toBe(true);
+    expect(isBriefNarrative(blankNarrative())).toBe(false);
+    expect(isBriefNarrative(null)).toBe(false);
+  });
+  it('reads an older stored report without the new fields', () => {
+    const old = parseNarrative(
+      JSON.stringify({ lifeNote: '', summary: 'Old story.', movers: 'm' }),
+    );
+    expect(old?.summary).toBe('Old story.');
+    expect(old?.story.lead).toBe('');
+    expect(old?.quickHits).toEqual([]);
+  });
+  it('rejects a label outside the fixed set and trims long text', () => {
+    const bad = { ...full, story: { ...block, points: [{ label: 'Hot take:', text: 'x' }] } };
+    expect(parseNarrative(JSON.stringify(bad))).toBeNull();
+    const long = parseNarrative(
+      JSON.stringify({
+        ...full,
+        story: { ...block, lead: 'Word. '.repeat(100) },
+        question: 'q'.repeat(400),
+      }),
+    );
+    expect(long?.story.lead.length).toBeLessThanOrEqual(360);
+    expect(long?.question.length).toBeLessThanOrEqual(180);
+  });
+  it('the output schema and the stored shape agree', () => {
+    const props = Object.keys(REPORT_JSON_SCHEMA.properties).sort();
+    expect(REPORT_JSON_SCHEMA.required.slice().sort()).toEqual(props);
+    for (const k of props) expect(Object.keys(blankNarrative())).toContain(k);
+  });
+});
+
+describe('calendarFacts', () => {
+  it('computes real dates by rule', () => {
+    const dec = calendarFacts('2026-12');
+    expect(dec.map((f) => f.date)).toEqual(['Dec 25', 'Dec 31']);
+    expect(calendarFacts('2026-11').map((f) => f.date)).toEqual(['Nov 1', 'Nov 11', 'Nov 26']);
+    expect(calendarFacts('2026-11').map((f) => f.what)).toEqual([
+      'Clocks fall back',
+      'Veterans Day',
+      'Thanksgiving',
+    ]);
+    expect(calendarFacts('2027-01').map((f) => f.date)).toEqual(['Jan 1', 'Jan 15', 'Jan 18']);
+    expect(calendarFacts('2027-05').map((f) => f.date)).toEqual(['May 31']);
+    expect(calendarFacts('2027-03')[0]?.date).toBe('Mar 14');
+  });
+  it('is empty for a month with nothing', () => {
+    expect(calendarFacts('2026-08')).toEqual([]);
+  });
+  it('reaches the prompt for the month after the report month', () => {
+    const p = buildReportPrompt(data, formatUsd);
+    expect(p).toContain('"calendar":{"month":"November"');
+    expect(p).toContain('Thanksgiving');
   });
 });

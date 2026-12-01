@@ -14,6 +14,7 @@ import {
   priceToCents,
   yoyNotes,
   tidyNarrative,
+  blankNarrative,
   type ReportNarrative,
 } from './index';
 
@@ -95,6 +96,7 @@ describe('weather and gas', () => {
 describe('tidyNarrative', () => {
   it('cuts a chip that repeats a headline figure, and keeps two at most', () => {
     const n = {
+      ...blankNarrative(),
       summary: 'Groceries up $221.50.',
       chips: [
         { text: '$221.50 more', tone: 'note' as const },
@@ -141,6 +143,7 @@ describe('grounding', () => {
   });
   it('drops only the sentences that fail and counts them', () => {
     const n: ReportNarrative = {
+      ...blankNarrative(),
       summary: 'Up $300. Up $999.',
       chips: [
         { text: '$300 more', tone: 'note' },
@@ -206,5 +209,58 @@ describe('brief votes', () => {
       movers: { up: 1, down: 0 },
     });
     expect(Object.keys(pruneVotes(votes, 2))).toEqual(['2026-08', '2026-09']);
+  });
+});
+
+describe('grounding the newsletter blocks', () => {
+  const input = '{"spendUsd":"$7,990","avgUsd":"$7,620","when":"Dec 15"}';
+  const block = (over: Partial<ReportNarrative['story']>): ReportNarrative['story'] => ({
+    title: 'A cold November',
+    lead: 'You spent $7,990 against $7,620.',
+    points: [{ label: 'Zoom out:', text: 'Last month was close. It cost $999 more.' }],
+    aside: 'A thermostat tax.',
+    ...over,
+  });
+  it('keeps grounded text, cuts the sentence that is not, and copies the lead to summary', () => {
+    const g = groundNarrative({ ...blankNarrative(), story: block({}) }, input);
+    expect(g.narrative.story.lead).toBe('You spent $7,990 against $7,620.');
+    expect(g.narrative.story.points[0]?.text).toBe('Last month was close.');
+    expect(g.narrative.summary).toBe(g.narrative.story.lead);
+    expect(g.dropped).toBe(1);
+  });
+  it('drops an aside with any number in it, even a given one', () => {
+    const g = groundNarrative(
+      { ...blankNarrative(), story: block({ aside: 'Like a $7,990 thermostat.', points: [] }) },
+      input,
+    );
+    expect(g.narrative.story.aside).toBe('');
+    expect(g.dropped).toBe(1);
+  });
+  it('skips a whole section when its lead does not survive', () => {
+    const g = groundNarrative(
+      { ...blankNarrative(), saving: block({ lead: 'You saved $123,456.' }) },
+      input,
+    );
+    expect(g.narrative.saving).toEqual({ title: '', lead: '', points: [], aside: '' });
+  });
+  it('checks quick hits, calendar items and the question', () => {
+    const g = groundNarrative(
+      {
+        ...blankNarrative(),
+        quickHits: [
+          { lead: 'Spend steady', text: 'It was $7,990.' },
+          { lead: 'Spend odd', text: 'It was $5,555.' },
+        ],
+        calendar: [
+          { when: 'Dec 15', text: 'Check in.' },
+          { when: 'Dec 20', text: 'Pay $4,444.' },
+        ],
+        question: 'Is $3,333 right?',
+      },
+      input,
+    );
+    expect(g.narrative.quickHits.map((h) => h.lead)).toEqual(['Spend steady']);
+    expect(g.narrative.calendar.map((c) => c.when)).toEqual(['Dec 15']);
+    expect(g.narrative.question).toBe('');
   });
 });

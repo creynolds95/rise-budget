@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { YearReportBody } from '../components/YearReportBody';
 import { markReportSeen } from '../lib/reportSeen';
-import { MonthlyReportBody } from '../components/MonthlyReportBody';
+import { MonthlyBrief } from '../components/MonthlyBrief';
 import { Skeleton } from '../components/primitives/Skeleton';
 import { addMonths, monthName } from '../lib/dates';
 import {
@@ -72,7 +72,7 @@ function Finished({ month }: { month: string }) {
       </>
     );
   const body = (
-    <MonthlyReportBody
+    <MonthlyBrief
       report={report}
       voting={{
         votes: mine,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RawCategory, ReportCategory, ReportNarrative } from './index';
+import type { BriefBlock, RawCategory, ReportCategory, ReportNarrative } from './index';
 
 /**
  * Context the model may mention beyond the owner's own figures (SPEC §12.6): what counts as a
@@ -272,8 +272,45 @@ export function groundNarrative(
     return ok;
   };
   const text = (s: string) => sentences(s).filter(keep).join(' ');
+  // A light aside carries no numbers at all, grounded or not: humor never states a figure.
+  const aside = (s: string) => {
+    if (!s) return '';
+    if (tokens(s).length === 0) return s;
+    dropped++;
+    return '';
+  };
+  const block = (b: BriefBlock): BriefBlock => {
+    const lead = text(b.lead);
+    // A section with no lead left is skipped whole: its points and headline would hang loose.
+    if (!lead) return { title: '', lead: '', points: [], aside: '' };
+    return {
+      title: b.title && keep(b.title) ? b.title : '',
+      lead,
+      points: b.points.flatMap((p) => {
+        const t = text(p.text);
+        return t ? [{ label: p.label, text: t }] : [];
+      }),
+      aside: aside(b.aside),
+    };
+  };
+  const story = block(n.story);
   const narrative: ReportNarrative = {
-    summary: text(n.summary),
+    story,
+    saving: block(n.saving),
+    spending: block(n.spending),
+    peers: block(n.peers),
+    prices: block(n.prices),
+    quickHits: n.quickHits.flatMap((h) => {
+      const t = text(h.text);
+      return t && keep(h.lead) ? [{ lead: h.lead, text: t }] : [];
+    }),
+    calendar: n.calendar.flatMap((c) => {
+      const t = text(c.text);
+      return t && keep(c.when) ? [{ when: c.when, text: t }] : [];
+    }),
+    question: n.question && keep(n.question) ? n.question : '',
+    // The notification line reads the story's lead; older reports keep their own summary.
+    summary: story.lead || text(n.summary),
     chips: n.chips.filter((c) => keep(c.text)),
     seasonal: text(n.seasonal),
     movers: text(n.movers),
@@ -317,12 +354,16 @@ export function tidyNarrative(n: ReportNarrative): ReportNarrative {
 export const REPORT_SECTIONS = [
   'story',
   'followUp',
+  'spending',
   'movers',
   'budget',
   'yoy',
   'savings',
   'netWorth',
   'benchmarks',
+  'peers',
+  'prices',
+  'quickHits',
   'goals',
   'lookAhead',
 ] as const;
