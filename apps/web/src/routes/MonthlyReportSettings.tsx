@@ -23,6 +23,7 @@ export function MonthlyReportSettings() {
         <Words
           id="report-profile"
           label="Who you are"
+          placeholder="e.g. Two adults, one young child in daycare, a mortgage and student loans"
           value={s.profile}
           max={400}
           pending={set.isPending}
@@ -31,6 +32,7 @@ export function MonthlyReportSettings() {
         <Words
           id="report-priorities"
           label="What you are aiming for"
+          placeholder="e.g. Pay down loans, build an emergency fund, save for a family trip"
           value={s.priorities}
           max={300}
           pending={set.isPending}
@@ -65,6 +67,7 @@ export function MonthlyReportSettings() {
         <Words
           id="report-note"
           label={`A note for ${monthName(last, true)}`}
+          placeholder="e.g. The vet bill was a one-time expense"
           value=""
           max={160}
           clearOnSave
@@ -91,6 +94,7 @@ export function MonthlyReportSettings() {
 function Words({
   id,
   label,
+  placeholder,
   value,
   max,
   pending,
@@ -99,6 +103,8 @@ function Words({
 }: {
   id: string;
   label: string;
+  /** Faint example text, gone as soon as the owner types. */
+  placeholder: string;
   value: string;
   max: number;
   pending: boolean;
@@ -116,9 +122,10 @@ function Words({
         id={id}
         rows={3}
         maxLength={max}
+        placeholder={placeholder}
         value={v}
         onChange={(e) => setV(e.target.value)}
-        className="w-full rounded-input bg-hairline px-3 py-2 type-body"
+        className="w-full rounded-input bg-hairline px-3 py-2 type-body placeholder:text-ink-faint"
       />
       <Button
         disabled={pending || text === value || (clearOnSave && text === '')}

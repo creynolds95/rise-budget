@@ -5,6 +5,9 @@ export interface IndexPoint {
   level: number;
 }
 
+/** Market-data calls give up after this long; the comparison line is optional. */
+export const FETCH_TIMEOUT_MS = 8_000;
+
 const toLevel = (n: number) => Math.round(n * 100);
 const ymd = (d: string) => d.replaceAll('-', '');
 
@@ -48,7 +51,11 @@ export async function fetchSp500(
     const p2 = Math.floor(Date.parse(`${to}T00:00:00Z`) / 1000) + 86_400;
     const res = await fetcher(
       `https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?period1=${p1}&period2=${p2}&interval=1d`,
-      { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: 3600, cacheEverything: true } },
+      {
+        headers: { 'user-agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        cf: { cacheTtlByStatus: { '200-299': 3600, '400-599': 0 }, cacheEverything: true },
+      },
     );
     if (res.ok) {
       const pts = parseYahoo(await res.json());
@@ -60,7 +67,10 @@ export async function fetchSp500(
   try {
     const res = await fetcher(
       `https://stooq.com/q/d/l/?s=%5Espx&d1=${ymd(from)}&d2=${ymd(to)}&i=d`,
-      { cf: { cacheTtl: 3600, cacheEverything: true } },
+      {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        cf: { cacheTtlByStatus: { '200-299': 3600, '400-599': 0 }, cacheEverything: true },
+      },
     );
     if (res.ok) {
       const pts = parseStooq(await res.text());
