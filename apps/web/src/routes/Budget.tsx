@@ -467,13 +467,13 @@ function GroupSection({
   }, 0);
   const groupOver = remainingTotal < 0;
   return (
-    <section className="mt-4 first:mt-0">
+    <section className="mt-8 first:mt-0">
       <button
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="gutter flex min-h-10 w-full items-center justify-between text-left"
+        className="gutter flex min-h-11 w-full items-center justify-between text-left"
       >
-        <h3 className="type-label font-bold text-ink-muted">
+        <h3 className="type-label text-sm! font-extrabold text-ink">
           <span className="inline-flex items-center gap-1">
             <Disclosure open={open} />
             {group.name}
@@ -638,7 +638,7 @@ function BudgetRow({
           </span>
         </span>
       </div>
-      <Link to={to} onClick={open} tabIndex={-1} aria-hidden className="block pb-3">
+      <Link to={to} onClick={open} tabIndex={-1} aria-hidden className="block pt-1 pb-3">
         {kind === 'income' ? (
           <FillBar filledCents={earnedCents} targetCents={row.availableCents} tick={null} />
         ) : (
