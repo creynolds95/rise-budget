@@ -39,6 +39,7 @@ import { emergencyTargetCents, goalProgress, shareAccountBalance } from '@rise/s
 import type { DebtPlan, RetirementPlan, SavingsGoal, UserSettings } from '@rise/shared/schemas';
 import {
   allocationsBetween,
+  listSavingsAssignments,
   getReportRow,
   hadSyncRunSince,
   planDefaultOf,
@@ -143,21 +144,35 @@ export async function computeReportData(
   const monthStart = (m: string) => periodEnd(addPeriods(m, -1));
   const monthEnd = (m: string) => (m === month ? end : periodEnd(m));
 
-  const [aggs, lyAggs, cats, groups, income, accts, snaps, inflows, plans, sp, bonds, ext] =
-    await Promise.all([
-      listAggregates(userId, db, trendFrom, month),
-      listAggregates(userId, db, lastYear, lastYear),
-      listCategoriesWithArchived(userId, db),
-      listGroupsWithArchived(userId, db),
-      incomeByPeriod(userId, db, rateMonths[0] as string, month),
-      listAccountsForNetWorth(userId, db),
-      listSnapshots(userId, db, { from: monthStart(rateMonths[0] as string), to: end }),
-      Promise.all(rateMonths.map((m) => investmentInflow(userId, db, monthStart(m), monthEnd(m)))),
-      allocationsBetween(userId, db, month, month),
-      fetcher ? fetchSp500(periodStart(prev), periodEnd(month), fetcher) : null,
-      fetcher ? fetchBonds(periodStart(prev), periodEnd(month), fetcher) : null,
-      fetcher ? fetchContext(opts, month, today, fetcher) : null,
-    ]);
+  const [
+    aggs,
+    lyAggs,
+    cats,
+    groups,
+    income,
+    accts,
+    snaps,
+    inflows,
+    plans,
+    assigned,
+    sp,
+    bonds,
+    ext,
+  ] = await Promise.all([
+    listAggregates(userId, db, trendFrom, month),
+    listAggregates(userId, db, lastYear, lastYear),
+    listCategoriesWithArchived(userId, db),
+    listGroupsWithArchived(userId, db),
+    incomeByPeriod(userId, db, rateMonths[0] as string, month),
+    listAccountsForNetWorth(userId, db),
+    listSnapshots(userId, db, { from: monthStart(rateMonths[0] as string), to: end }),
+    Promise.all(rateMonths.map((m) => investmentInflow(userId, db, monthStart(m), monthEnd(m)))),
+    allocationsBetween(userId, db, month, month),
+    listSavingsAssignments(userId, db, { periodId: month }),
+    fetcher ? fetchSp500(periodStart(prev), periodEnd(month), fetcher) : null,
+    fetcher ? fetchBonds(periodStart(prev), periodEnd(month), fetcher) : null,
+    fetcher ? fetchContext(opts, month, today, fetcher) : null,
+  ]);
 
   // Transfers and card payments sit in unbudgeted categories, so they are never in the
   // aggregate: spending here is the budget's own definition, with no double count.
@@ -433,6 +448,12 @@ export async function computeReportData(
     budget: variable.length > 0 ? compareBudget(variable) : null,
     savings: incomeCents > 0 || savings.totalCents !== 0 ? savings : null,
     progress,
+    savingsDraws: assigned
+      .filter((a) => !a.stale && a.postedAt)
+      .flatMap((a) => {
+        const name = catById.get(a.categoryId)?.name;
+        return name ? [{ category: name, amountCents: a.amountCents, date: a.postedAt ?? '' }] : [];
+      }),
     categories,
     movers: topMovers(buildCategories(curRows, oldRows, null, 200)),
     benchmarks: { year: BENCHMARK_YEAR, rows: buildBenchmarks(curRows, spentCents) },

@@ -2,9 +2,14 @@ import { applyTolerance } from '@rise/shared/budget';
 import { Loading } from '../components/Pending';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CategoryEditSheet } from '../components/CategoryEditSheet';
 import { usePlanFlow } from '../components/PlanFlow';
+import {
+  FundCategorySheet,
+  removeAssignment,
+  type Withdrawal,
+} from '../components/FundCategorySheet';
 import { TxnRow } from '../components/TxnRow';
 import { DetailPage } from '../components/detail/DetailPage';
 import { Button } from '../components/primitives/Button';
@@ -17,7 +22,7 @@ import { Sheet } from '../components/primitives/Sheet';
 import { Skeleton } from '../components/primitives/Skeleton';
 import { ApiError, api, get } from '../lib/api';
 import { earnedBars, yearBars, type MonthSpend } from '../lib/plan';
-import { monthName } from '../lib/dates';
+import { monthName, shortDate } from '../lib/dates';
 import { formatCents } from '../lib/money';
 import { backFrom } from '../lib/nav';
 import {
@@ -25,6 +30,7 @@ import {
   useGroups,
   useInvalidateMoney,
   usePeriod,
+  useSavingsAssignments,
   useToday,
   useTransactions,
 } from '../lib/queries';
@@ -91,11 +97,19 @@ function CategoryDetailBody({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const [forgiving, setForgiving] = useState(false);
   const [editingCat, setEditingCat] = useState(false);
+  const [funding, setFunding] = useState<Withdrawal | null>(null);
+  const invalidateMoney = useInvalidateMoney();
   const groups = useGroups();
   const navigate = useNavigate();
   const plan = usePlanFlow(month);
 
   const cat = categories.data?.find((c) => c.id === categoryId);
+  // Savings withdrawals assigned to a category show here once tapped in, never on the Budget list.
+  const isSavings = Boolean(cat?.isSavings);
+  const assigned = useSavingsAssignments({
+    period: month,
+    ...(isSavings ? {} : { category: categoryId }),
+  });
   const isIncome = groups.data?.find((g) => g.id === cat?.groupId)?.kind === 'income';
   const row = period.data?.categories.find((c) => c.categoryId === categoryId);
   if (!cat || !row || !period.data) {
@@ -125,6 +139,17 @@ function CategoryDetailBody({
   );
   const bars = isIncome ? earnedBars(yearly) : yearly;
   const name = monthName(month, false);
+  // Savings: what the month's transactions did to the savings category, split into money in
+  // and money out. A withdrawal can be assigned to the category it paid for.
+  const portionOf = (t: (typeof list)[number]) =>
+    t.splits.filter((x) => x.categoryId === categoryId).reduce((n, x) => n + x.amountCents, 0);
+  const depositsCents = list.reduce((n, t) => n + Math.max(0, portionOf(t)), 0);
+  const withdrawnCents = list.reduce((n, t) => n + Math.max(0, -portionOf(t)), 0);
+  const assignments = assigned.data ?? [];
+  const assignmentOf = (txnId: string) => assignments.find((a) => a.txnId === txnId);
+  const nameOf = (id: string) => categories.data?.find((c) => c.id === id)?.name ?? 'a category';
+  const unassignedCents =
+    withdrawnCents - assignments.filter((a) => !a.stale).reduce((n, a) => n + a.amountCents, 0);
 
   return (
     <>
@@ -141,82 +166,212 @@ function CategoryDetailBody({
         }
         factsTitle="Summary"
         facts={
-          <>
-            <ValueRow label={isIncome ? `Left to earn in ${name}` : `Left in ${name}`}>
-              <MoneyText
-                cents={remainingCents}
-                balance
-                tone={remainingCents < 0 && !isIncome ? 'over' : 'ink'}
-              />
-            </ValueRow>
-            {(cat.rolloverPolicy === 'roll' || row.carriedInCents !== 0) && (
-              <ValueRow label="Rolled over from last month">
-                <MoneyText
-                  cents={row.carriedInCents}
-                  balance
-                  tone={row.carriedInCents < 0 ? 'over' : 'ink'}
-                />
-              </ValueRow>
-            )}
-            <div className="border-b border-hairline py-3">
-              {isIncome ? (
-                <FillBar filledCents={earnedCents} targetCents={row.availableCents} tick={null} />
-              ) : (
-                <Rail
-                  carriedInCents={row.carriedInCents}
-                  plannedCents={row.plannedCents}
-                  spentCents={tol.spentCents}
-                  availableCents={row.availableCents}
-                  tick={null}
-                />
-              )}
-            </div>
-            <ValueRow
-              label="Planned"
-              {...(open ? { onClick: () => plan.open(cat, row, period.data?.poolCents ?? 0) } : {})}
-            >
-              <MoneyText cents={row.plannedCents} whole={row.plannedCents % 100 === 0} />
-            </ValueRow>
-            <ValueRow label={isIncome ? 'Earned' : 'Total amount'}>
-              <MoneyText cents={earnedCents} />
-            </ValueRow>
-            {list.length > 0 && !txns.hasNextPage && (
-              <ValueRow label="Average transaction">
-                <MoneyText cents={Math.round(earnedCents / list.length)} />
-              </ValueRow>
-            )}
-            {month === today.slice(0, 7) && row.carriedInCents < 0 && (
-              <div className="py-3">
-                <Button
-                  variant="quiet"
-                  className="w-full bg-sage-100"
-                  onClick={() => setForgiving(true)}
-                >
-                  Reset rollover
-                </Button>
-              </div>
-            )}
-          </>
-        }
-        related={{
-          title: 'Transactions',
-          children: (
+          cat.isSavings ? (
             <>
-              {list.length === 0 && <p className="py-3 text-ink-muted">Nothing filed here yet.</p>}
-              {list.map((t) => (
-                <TxnRow
-                  key={t.id}
-                  t={t}
-                  periodId={month}
-                  categoryId={categoryId}
-                  from={`${cat.name}|/budget/${categoryId}?m=${month}`}
+              <ValueRow
+                label="Monthly commitment"
+                onClick={() => plan.open(cat, row, period.data?.poolCents ?? 0)}
+              >
+                <MoneyText cents={row.plannedCents} whole={row.plannedCents % 100 === 0} />
+              </ValueRow>
+              <ValueRow label={`Deposits in ${name}`}>
+                <MoneyText cents={depositsCents} />
+              </ValueRow>
+              <ValueRow label={`Withdrawals in ${name}`}>
+                <MoneyText cents={withdrawnCents} tone={withdrawnCents > 0 ? 'over' : 'ink'} />
+              </ValueRow>
+              <ValueRow label="Net moved">
+                <MoneyText
+                  cents={row.spentCents}
+                  balance
+                  tone={row.spentCents < 0 ? 'over' : 'ink'}
                 />
-              ))}
+              </ValueRow>
+              {assignments.some((a) => !a.stale) && (
+                <ValueRow label="Assigned to categories">
+                  <MoneyText cents={withdrawnCents - unassignedCents} />
+                </ValueRow>
+              )}
+              {withdrawnCents > 0 && (
+                <ValueRow label="Not assigned">
+                  <MoneyText cents={unassignedCents} />
+                </ValueRow>
+              )}
             </>
-          ),
-        }}
+          ) : (
+            <>
+              <ValueRow label={isIncome ? `Left to earn in ${name}` : `Left in ${name}`}>
+                <MoneyText
+                  cents={remainingCents}
+                  balance
+                  tone={remainingCents < 0 && !isIncome ? 'over' : 'ink'}
+                />
+              </ValueRow>
+              {(cat.rolloverPolicy === 'roll' || row.carriedInCents !== 0) && (
+                <ValueRow label="Rolled over from last month">
+                  <MoneyText
+                    cents={row.carriedInCents}
+                    balance
+                    tone={row.carriedInCents < 0 ? 'over' : 'ink'}
+                  />
+                </ValueRow>
+              )}
+              <div className="border-b border-hairline py-3">
+                {isIncome ? (
+                  <FillBar filledCents={earnedCents} targetCents={row.availableCents} tick={null} />
+                ) : (
+                  <Rail
+                    carriedInCents={row.carriedInCents}
+                    plannedCents={row.plannedCents}
+                    spentCents={tol.spentCents}
+                    availableCents={row.availableCents}
+                    tick={null}
+                  />
+                )}
+              </div>
+              <ValueRow
+                label="Planned"
+                {...(open
+                  ? { onClick: () => plan.open(cat, row, period.data?.poolCents ?? 0) }
+                  : {})}
+              >
+                <MoneyText cents={row.plannedCents} whole={row.plannedCents % 100 === 0} />
+              </ValueRow>
+              <ValueRow label={isIncome ? 'Earned' : 'Total amount'}>
+                <MoneyText cents={earnedCents} />
+              </ValueRow>
+              {list.length > 0 && !txns.hasNextPage && (
+                <ValueRow label="Average transaction">
+                  <MoneyText cents={Math.round(earnedCents / list.length)} />
+                </ValueRow>
+              )}
+              {month === today.slice(0, 7) && row.carriedInCents < 0 && (
+                <div className="py-3">
+                  <Button
+                    variant="quiet"
+                    className="w-full bg-sage-100"
+                    onClick={() => setForgiving(true)}
+                  >
+                    Reset rollover
+                  </Button>
+                </div>
+              )}
+            </>
+          )
+        }
+        related={[
+          {
+            title: 'Transactions',
+            children: (
+              <>
+                {list.length === 0 && (
+                  <p className="py-3 text-ink-muted">Nothing filed here yet.</p>
+                )}
+                {list.map((t) => {
+                  const out = cat.isSavings ? Math.max(0, -portionOf(t)) : 0;
+                  const a = assignmentOf(t.id);
+                  return (
+                    <div key={t.id}>
+                      <TxnRow
+                        t={t}
+                        periodId={month}
+                        categoryId={categoryId}
+                        from={`${cat.name}|/budget/${categoryId}?m=${month}`}
+                      />
+                      {out > 0 && (
+                        <div className="pb-2 pl-1 type-caption">
+                          {a ? (
+                            <span className="flex flex-wrap items-center gap-x-3">
+                              <span className={a.stale ? 'text-clay' : 'text-gold-text'}>
+                                {a.stale
+                                  ? `No longer a withdrawal, still adds ${formatCents(a.amountCents)} to ${nameOf(a.categoryId)}`
+                                  : `Funds ${nameOf(a.categoryId)} · ${formatCents(a.amountCents)}`}
+                              </span>
+                              {!a.stale && (
+                                <button
+                                  type="button"
+                                  className="min-h-8 text-sage-700"
+                                  onClick={() =>
+                                    setFunding({
+                                      txnId: t.id,
+                                      amountCents: out,
+                                      postedAt: t.postedAt,
+                                    })
+                                  }
+                                >
+                                  Change
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="min-h-8 text-sage-700"
+                                onClick={async () => {
+                                  await removeAssignment(a.id);
+                                  await invalidateMoney();
+                                }}
+                              >
+                                Remove
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="min-h-8 rounded-button border border-sage-600 px-3 text-sage-700"
+                              onClick={() =>
+                                setFunding({ txnId: t.id, amountCents: out, postedAt: t.postedAt })
+                              }
+                            >
+                              Fund a category
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </>
+            ),
+          },
+          // A category a savings withdrawal paid for says so here, never on the Budget list.
+          ...(!cat.isSavings && assignments.length > 0
+            ? [
+                {
+                  title: 'Funded by savings',
+                  children: (
+                    <>
+                      {assignments.map((a) => (
+                        <Link
+                          key={a.id}
+                          to={`/transactions/${a.txnId}?from=${encodeURIComponent(`${cat.name}|/budget/${categoryId}?m=${month}`)}`}
+                          className="flex min-h-11 items-center justify-between gap-3 border-b border-hairline py-2 last:border-b-0 active:bg-sage-100"
+                        >
+                          <span className="min-w-0">
+                            Savings withdrawal
+                            <span className="ml-1 text-ink-muted">
+                              {a.postedAt ? shortDate(a.postedAt) : ''}
+                            </span>
+                            {a.stale && (
+                              <span className="block type-caption text-clay">
+                                No longer a savings withdrawal. Remove it from the Savings page.
+                              </span>
+                            )}
+                          </span>
+                          <MoneyText cents={a.amountCents} />
+                        </Link>
+                      ))}
+                    </>
+                  ),
+                },
+              ]
+            : []),
+        ]}
       />
       {plan.sheets}
+      <FundCategorySheet
+        withdrawal={funding}
+        existing={funding ? assignmentOf(funding.txnId) : undefined}
+        onClose={() => setFunding(null)}
+      />
       <CategoryEditSheet
         category={editingCat ? cat : null}
         groups={groups.data ?? []}

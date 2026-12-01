@@ -261,6 +261,7 @@ describe('narrative', () => {
 });
 
 const data: ReportData = {
+  savingsDraws: [],
   month: '2026-10',
   partial: false,
   prevMonth: '2026-09',
@@ -330,6 +331,19 @@ describe('prompt and fallback', () => {
     const p = buildReportPrompt(data, usd);
     expect(p).toContain('"usd":"$500.00"');
     expect(p).not.toMatch(/Cents"|"cents"|Bp"/);
+  });
+  it('tells the model what an assigned savings withdrawal paid for', () => {
+    const p = buildReportPrompt(
+      {
+        ...data,
+        savingsDraws: [{ category: 'Home Maintenance', amountCents: 140_000, date: '2026-10-12' }],
+      },
+      usd,
+    );
+    expect(p).toContain(
+      '"savingsDraws":[{"category":"Home Maintenance","amountUsd":"$1400.00","date":"October 12, 2026"}]',
+    );
+    expect(buildReportPrompt(data, usd)).toContain('"savingsDraws":[]');
   });
   it('gives weather and gas as comparisons to attach to the category they explain', () => {
     const temps = (hi: number, lo: number) => ({

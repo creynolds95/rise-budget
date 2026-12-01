@@ -8,6 +8,7 @@ import type {
   MoneyFlowReport,
   RecurringSeries,
   Rule,
+  SavingsAssignment,
   SpendingReport,
   TagSummary,
   Transaction,
@@ -231,6 +232,7 @@ export function useInvalidateMoney() {
         'reports',
         'category-history',
         'tags',
+        'savings-assignments',
       ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
     );
 }
@@ -377,3 +379,22 @@ export function useSetMonthlyReport() {
       ]),
   });
 }
+
+/**
+ * Savings withdrawals assigned to the category they paid for, narrowed to a month, a funded
+ * category or one withdrawal. Only the detail pages read it, never the Budget list.
+ */
+export const useSavingsAssignments = (
+  f: { period?: string; category?: string; txn?: string },
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: ['savings-assignments', f],
+    queryFn: () => {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
+      return get<SavingsAssignment[]>(`/savings-assignments?${qs}`);
+    },
+    enabled,
+    staleTime: SLOW,
+  });

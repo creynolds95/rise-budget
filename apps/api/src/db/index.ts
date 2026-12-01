@@ -21,3 +21,4 @@ export * from './mcp';
 export * from './syncLog';
 export * from './activity';
 export * from './monthlyReport';
+export * from './savingsAssignments';
