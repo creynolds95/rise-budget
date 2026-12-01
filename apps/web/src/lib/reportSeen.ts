@@ -31,7 +31,7 @@ export function reportCard(
 ): { text: string; to: string } | null {
   if (!ready || seen.includes(ready.month)) return null;
   return {
-    text: `Your ${monthLabel(ready.month)} report is ready`,
+    text: `Your ${monthLabel(ready.month)} Monthly Brief is ready`,
     to: `/monthly?m=${ready.month}&from=Dashboard|/`,
   };
 }

@@ -5,7 +5,7 @@ import { markReportSeen, reportCard, seenReports } from '../lib/reportSeen';
 import { useReportReady } from '../lib/queries';
 
 /**
- * "Your October report is ready": a card on the Dashboard from the 1st, until the report is
+ * "Your October Monthly Brief is ready": a card on the Dashboard from the 1st, until the report is
  * opened or the card dismissed on this device. Switched off under Settings → Alerts.
  */
 export function ReportReadyNote() {
