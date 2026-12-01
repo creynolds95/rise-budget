@@ -141,3 +141,25 @@ describe('live rollover', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('savings commitment', () => {
+  it("never carries: a net draw-down does not become next month's deficit", async () => {
+    const t = await (async () => {
+      const u = await signedInUser();
+      const api = (m: string, p: string, body?: unknown) => call(m, p, { access: u.access, body });
+      const g = (await api('POST', '/category-groups', { name: 'Everyday', kind: 'expense' })).json;
+      const sav = (
+        await api('POST', '/categories', { groupId: g.id, name: 'Savings', isSavings: true })
+      ).json;
+      return { ...u, api, sav };
+    })();
+    await t.api('PATCH', `/allocations/2026-10:${t.sav.id}`, { plannedCents: 100_000 });
+    // October: deposited 841, withdrew 1,400 (net spent -559).
+    await spend(t.userId, t.sav.id, 84_100, '2026-10-02');
+    await spend(t.userId, t.sav.id, -140_000, '2026-10-12');
+    const nov = (await t.api('GET', '/periods/2026-11')).json;
+    const row = nov.categories.find((c: { categoryId: string }) => c.categoryId === t.sav.id);
+    expect(row.carriedInCents).toBe(0);
+    expect(nov.savings.netMovedCents).toBe(0);
+  });
+});

@@ -33,6 +33,7 @@ interface CategoryRow {
   plan_default_from: string | null;
   is_catchall: number;
   budgeted: number;
+  is_savings: number;
   tax_kind: string | null;
 }
 
@@ -55,6 +56,7 @@ const toCategory = (r: CategoryRow): Category =>
     planDefaultFrom: r.plan_default_from,
     isCatchall: r.is_catchall === 1,
     budgeted: r.budgeted === 1,
+    isSavings: r.is_savings === 1,
     taxKind: r.tax_kind,
   });
 
@@ -435,14 +437,15 @@ export async function createCategory(
     rolloverPolicy: RolloverPolicy;
     spendShape: SpendShape;
     budgeted: boolean;
+    isSavings?: boolean;
   },
 ): Promise<Category> {
   const id = newId();
   const sortOrder = await nextCategorySortOrder(db, userId, c.groupId);
   await db
     .prepare(
-      `INSERT INTO category (id, user_id, group_id, name, emoji, rollover_policy, spend_shape, is_bill, budgeted, sort_order)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+      `INSERT INTO category (id, user_id, group_id, name, emoji, rollover_policy, spend_shape, is_bill, budgeted, is_savings, sort_order)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
     )
     .bind(
       id,
@@ -454,6 +457,7 @@ export async function createCategory(
       c.spendShape,
       bool(c.isBill),
       bool(c.budgeted),
+      bool(c.isSavings ?? false),
       sortOrder,
     )
     .run();
@@ -468,6 +472,7 @@ export interface CategoryPatch {
   spendShape?: SpendShape | undefined;
   isBill?: boolean | undefined;
   budgeted?: boolean | undefined;
+  isSavings?: boolean | undefined;
   taxKind?: TaxKind | null | undefined;
   sortOrder?: number | undefined;
 }
@@ -480,6 +485,7 @@ const COLS: Record<keyof CategoryPatch, string> = {
   spendShape: 'spend_shape',
   isBill: 'is_bill',
   budgeted: 'budgeted',
+  isSavings: 'is_savings',
   taxKind: 'tax_kind',
   sortOrder: 'sort_order',
 };

@@ -86,4 +86,25 @@ describe('buildPeriodView', () => {
     expect(v.expectedIncomeCents).toBe(1_068_400);
     expect(v.poolCents).toBe(60_200);
   });
+
+  it('savings commitment: reserved in the pool, shown once, never spending (net draw-down case)', () => {
+    const v = buildPeriodView({
+      periodId: '2026-11',
+      today: '2026-11-20',
+      expectedIncomeCents: 500_000,
+      categories: [
+        cat({ categoryId: 'eat', plannedCents: 30_000, spentCents: 10_000 }),
+        // Deposited 841, withdrew 1,400: net spent = -559.
+        cat({ categoryId: 'sav', isSavings: true, plannedCents: 100_000, spentCents: -55_900 }),
+      ],
+    });
+    expect(v.poolCents).toBe(500_000 - 30_000 - 100_000);
+    expect(v.totals).toEqual({
+      plannedCents: 30_000,
+      availableCents: 30_000,
+      spentCents: 10_000,
+      remainingCents: 20_000,
+    });
+    expect(v.savings).toEqual({ plannedCents: 100_000, netMovedCents: -55_900 });
+  });
 });

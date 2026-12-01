@@ -33,6 +33,7 @@ describe('schemas', () => {
       emoji: null,
       isBill: true,
       budgeted: true,
+      isSavings: false,
     });
     expect(PatchAllocationBody.parse({ plannedCents: 5000 })).toEqual({
       plannedCents: 5000,

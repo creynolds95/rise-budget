@@ -137,6 +137,7 @@ function Editor({
   const [roll, setRoll] = useState(category.rolloverPolicy === 'roll');
   const [once, setOnce] = useState(category.spendShape === 'fixed');
   const [budgeted, setBudgeted] = useState(category.budgeted);
+  const [isSavings, setIsSavings] = useState(category.isSavings);
   const [taxKind, setTaxKind] = useState(category.taxKind);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -157,6 +158,7 @@ function Editor({
     const shape = once ? 'fixed' : 'linear';
     if (shape !== category.spendShape) patch.spendShape = shape;
     if (!inTransfers && budgeted !== category.budgeted) patch.budgeted = budgeted;
+    if (isSavings !== category.isSavings) patch.isSavings = isSavings;
   }
   if (taxKind !== category.taxKind) patch.taxKind = taxKind;
   const dirty = Object.keys(patch).length > 0;
@@ -301,9 +303,17 @@ function Editor({
           >
             <Toggle label="Counts toward the budget" on={budgeted} onChange={setBudgeted} />
           </GroupRow>
+          {budgeted && (
+            <GroupRow
+              label="Savings"
+              hint="Plan is what you set aside each month. Shows as the Savings tile: deposits minus withdrawals, never spending, never rolls over."
+            >
+              <Toggle label="Savings" on={isSavings} onChange={setIsSavings} />
+            </GroupRow>
+          )}
         </Group>
       )}
-      {kind === 'expense' && (
+      {kind === 'expense' && !isSavings && (
         <Group title="Month end">
           <GroupRow
             label="Rolls over to next month"

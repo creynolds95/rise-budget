@@ -46,7 +46,8 @@ export async function loadPeriodView(
   const inputs: ViewCategoryInput[] = categories.map((c) => ({
     categoryId: c.id,
     groupKind: kind.get(c.groupId) ?? 'expense',
-    rolloverPolicy: c.rolloverPolicy,
+    rolloverPolicy: c.isSavings ? 'return_to_pool' : c.rolloverPolicy,
+    isSavings: c.isSavings,
     spendShape: c.spendShape,
     typicalPostDay: c.typicalPostDay,
     carriedInCents: rolled?.carriedIn.get(c.id) ?? 0,

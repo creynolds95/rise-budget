@@ -284,6 +284,7 @@ export const CreateCategoryBody = z.object({
   spendShape: SpendShape.optional(),
   /** Whether a split filed here counts as spending. Default true. */
   budgeted: z.boolean().default(true),
+  isSavings: z.boolean().default(false),
 });
 export type CreateCategoryBody = z.infer<typeof CreateCategoryBody>;
 
@@ -295,6 +296,7 @@ export const PatchCategoryBody = z.object({
   spendShape: SpendShape.optional(),
   isBill: z.boolean().optional(),
   budgeted: z.boolean().optional(),
+  isSavings: z.boolean().optional(),
   taxKind: TaxKind.nullable().optional(),
   /** L6: manual drag-reorder within (or across) a group. */
   sortOrder: z.int().optional(),

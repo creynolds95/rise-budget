@@ -529,6 +529,8 @@ export const Category = z.object({
   /** Whether a split filed here counts as spending (pre-deploy-todo A4). Transfer-like
    * categories default to false; everything else defaults to true. */
   budgeted: z.boolean(),
+  /** A savings commitment, not a spending line: no carry, and its net movement shows as a tile. */
+  isSavings: z.boolean().default(false),
   /** Totals into the year-end tax pack under this heading. */
   taxKind: TaxKind.nullable().default(null),
 });

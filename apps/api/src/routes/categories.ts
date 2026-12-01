@@ -93,6 +93,7 @@ categories.post('/', async (c) => {
     name: b.name,
     emoji: b.emoji,
     isBill: b.isBill,
+    isSavings: b.isSavings,
     budgeted: budgetedInGroup(group.name, b.budgeted),
     ...categoryDefaults(b),
   });
