@@ -615,7 +615,8 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     expect([dead.weather, dead.gas]).toEqual([null, null]);
   });
 
-  describe('outside data (FRED, BLS, Census)', () => {
+  // Each test seeds a user (slow on a busy CI runner) and some run twice: give them room.
+  describe('outside data (FRED, BLS, Census)', { timeout: 20_000 }, () => {
     const signals: (AbortSignal | undefined)[] = [];
     const fredRows = (vals: Record<string, string>) => ({
       observations: Object.entries(vals).map(([date, value]) => ({ date, value })),
@@ -738,11 +739,16 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     });
 
     it('falls back to FRED prices when BLS fails, and leaves out what has no key', async () => {
-      const viaFred = await run({ fredKey: 'f', blsKey: 'b' }, outsideFetch([], { blsDown: true }));
+      const { u } = await seed();
+      const viaFred = await run(
+        { fredKey: 'f', blsKey: 'b' },
+        outsideFetch([], { blsDown: true }),
+        u.userId,
+      );
       expect(viaFred.outside?.prices).toHaveLength(5);
       expect(viaFred.outside?.regionalPrices).toEqual([]);
       expect(viaFred.outside?.area).toBeNull();
-      const noKeys = await run({}, outsideFetch([]));
+      const noKeys = await run({}, outsideFetch([]), u.userId);
       expect(noKeys.outside).toBeNull();
     });
 
