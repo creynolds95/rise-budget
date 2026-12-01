@@ -177,7 +177,7 @@ async function askYear(
       },
       body: JSON.stringify({
         model: REPORT_MODEL,
-        max_tokens: 6_000,
+        max_tokens: 16_000,
         system: YEAR_SYSTEM,
         messages: [{ role: 'user', content: prompt }],
         output_config: {
