@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { PeriodResponse } from '../lib/types';
 import { SCROLLER_ID } from '../lib/scroller';
@@ -64,7 +64,7 @@ function useScrollerHeight(): number | undefined {
 }
 
 const card = 'rounded-card bg-surface shadow-soft';
-const title = 'type-label text-ink-muted';
+const title = 'type-label font-semibold text-ink-muted';
 
 /** A small title above its tile. */
 function Block({
@@ -152,6 +152,37 @@ function ReviewBar({ to, text }: { to: string; text: ReactNode }) {
   );
 }
 
+/** The next few bills due, shown while nothing is over budget: the quiet start of a month. */
+function ComingUp({
+  items,
+}: {
+  items: { id: string; name: string; date: string; cents: number }[];
+}) {
+  const navigate = useNavigate();
+  return (
+    <Block name="Coming up">
+      <Link
+        to="/recurring"
+        onClick={transitionClick(navigate, '/recurring')}
+        className={`${card} block px-4 py-px text-[14px] active:bg-sage-100`}
+      >
+        {items.map((i) => (
+          <div
+            key={i.id}
+            className="flex min-h-[26px] items-center justify-between gap-3 border-b border-hairline last:border-b-0"
+          >
+            <span className="min-w-0 truncate">
+              {i.name}
+              <span className="ml-2 type-caption text-ink-faint">{shortDate(i.date)}</span>
+            </span>
+            <MoneyText cents={i.cents} whole />
+          </div>
+        ))}
+      </Link>
+    </Block>
+  );
+}
+
 function Over({
   items,
   names,
@@ -214,7 +245,7 @@ function Accounts({ cap }: { cap: number }) {
         <button
           type="button"
           onClick={() => setPicking(true)}
-          className="-mr-2 min-h-6 px-2 type-label text-ink-muted active:text-ink"
+          className="-mr-2 min-h-6 px-2 type-label font-semibold text-ink-muted active:text-ink"
         >
           Edit
         </button>
@@ -361,6 +392,8 @@ export function OneScreenDashboard(props: {
   period: PeriodResponse;
   expenseCarriedCents: number;
   over: { categoryId: string; remainingCents: number }[];
+  /** Bills due soon, for the quiet state (nothing over budget, nothing to review). */
+  comingUp: { id: string; name: string; date: string; cents: number }[];
   names: Map<string, { name: string; emoji?: string | null }>;
   month: string;
 }) {
@@ -368,6 +401,9 @@ export function OneScreenDashboard(props: {
   const tall = useTallEnough();
   const { blocks, period: p } = props;
   const showOver = blocks.includes('over') && props.over.length > 0;
+  const quiet =
+    props.over.length === 0 && props.reviewCount === 0 && props.surplusReviewCount === 0;
+  const showComingUp = quiet && props.comingUp.length > 0;
   const hasPanel = tall && props.panels.length > 0;
   // With no panel under them the blocks take its room.
   const cap = (n: number, extra: number) => (hasPanel ? n : n + extra);
@@ -417,14 +453,17 @@ export function OneScreenDashboard(props: {
                 );
               case 'budget':
                 return (
-                  <Block key={id} name="Budget">
-                    <SummaryCard
-                      compact
-                      p={p}
-                      expenseCarriedCents={props.expenseCarriedCents}
-                      to="/budget"
-                    />
-                  </Block>
+                  <Fragment key={id}>
+                    <Block name="Budget">
+                      <SummaryCard
+                        compact
+                        p={p}
+                        expenseCarriedCents={props.expenseCarriedCents}
+                        to="/budget"
+                      />
+                    </Block>
+                    {showComingUp && <ComingUp items={props.comingUp} />}
+                  </Fragment>
                 );
               case 'over':
                 return showOver ? (
