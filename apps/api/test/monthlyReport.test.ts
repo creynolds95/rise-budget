@@ -948,3 +948,110 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     }, 30_000);
   });
 });
+
+describe('monthly report: the January year in review', () => {
+  const at = (iso: string) => new Date(`${iso}T16:00:00Z`);
+  const YEAR_NARRATIVE = {
+    summary: 'You paid down $1,200 of the loan this year.',
+    netWorth: '',
+    months: 'You also saved $99,999 in a month.',
+    movers: '',
+    loansRetirement: '',
+    goals: '',
+  };
+  const replyFor = (body: string) =>
+    body.includes('year-in-review')
+      ? modelReply(JSON.stringify(YEAR_NARRATIVE))
+      : modelReply(JSON.stringify(NARRATIVE));
+
+  /** A year of invented months: pay and groceries every month, one loan that shrinks. */
+  async function seedYear(months: number) {
+    const { u, api } = await seed();
+    const cats = (await api('GET', '/categories')).json as { id: string; name: string }[];
+    const pay = cats.find((c) => c.name === 'Paycheck')?.id as string;
+    const food = cats.find((c) => c.name === 'Groceries')?.id as string;
+    const bank = (await api('GET', '/accounts')).json[0].id as string;
+    for (let m = 1; m <= months; m++) {
+      const mm = String(m).padStart(2, '0');
+      await api('POST', '/transactions', {
+        accountId: bank,
+        postedAt: `2026-${mm}-05`,
+        amountCents: -500_000,
+        descriptor: 'Pay',
+        categoryId: pay,
+      });
+      await api('POST', '/transactions', {
+        accountId: bank,
+        postedAt: `2026-${mm}-06`,
+        amountCents: 100_000 + m * 5_000,
+        descriptor: 'Food',
+        categoryId: food,
+      });
+    }
+    const loan = (await api('POST', '/accounts', { name: 'Loan', kind: 'loan', source: 'manual' }))
+      .json;
+    await env.DB.prepare(
+      `INSERT INTO balance_snapshot (id, user_id, account_id, as_of, balance_cents, source, created_at)
+       VALUES (?1, ?2, ?3, '2025-12-31', -1000000, 'manual', 'x'), (?4, ?2, ?3, '2026-12-31', -880000, 'manual', 'x')`,
+    )
+      .bind(crypto.randomUUID(), u.userId, loan.id, crypto.randomUUID())
+      .run();
+    return u;
+  }
+
+  it('adds the year to the December report, with lines held to the numbers it was given', async () => {
+    const u = await seedYear(12);
+    const { f, sent } = fakeFetch({ model: replyFor });
+    expect(
+      await runMonthlyReportCron(u.userId, env.DB, 'k', [], at('2027-01-01'), 'first', f),
+    ).toBe('done');
+    const row = await getReportRow(u.userId, env.DB, '2026-12');
+    const data = JSON.parse(row?.data_json as string);
+    expect(data.year.year).toBe(2026);
+    expect(data.year.incomeCents).toBe(6_800_000);
+    expect(data.year.loans).toEqual([
+      { label: 'Other loans', paidCents: 120_000, owedCents: 880_000 },
+    ]);
+    const narrative = JSON.parse(row?.narrative_json as string);
+    // The sentence with an invented figure is dropped; the grounded one stays.
+    expect(narrative.year.summary).toBe('You paid down $1,200 of the loan this year.');
+    expect(narrative.year.months).toBe('');
+    expect(sent.some((b) => b.includes('year-in-review'))).toBe(true);
+    // No merchant or account names reach the model.
+    expect(sent.join()).not.toMatch(/Checking|Loan/);
+  }, 60_000);
+
+  it('is absent from every other month, and from a year with too few months', async () => {
+    const u = await seedYear(2);
+    const { f, sent } = fakeFetch({ model: replyFor });
+    await runMonthlyReportCron(u.userId, env.DB, 'k', [], at('2027-01-01'), 'first', f);
+    const row = await getReportRow(u.userId, env.DB, '2026-12');
+    expect(JSON.parse(row?.data_json as string).year ?? null).toBeNull();
+    expect(sent.some((b) => b.includes('year-in-review'))).toBe(false);
+    await runMonthlyReportCron(u.userId, env.DB, 'k', [], at('2026-10-01'), 'first', f);
+    expect(
+      JSON.parse((await getReportRow(u.userId, env.DB, '2026-09'))?.data_json as string).year ??
+        null,
+    ).toBeNull();
+  }, 60_000);
+
+  it('keeps the monthly brief when the year call fails, and Run again retries it', async () => {
+    const u = await seedYear(12);
+    let fail = true;
+    const { f } = fakeFetch({
+      model: (b) =>
+        b.includes('year-in-review') && fail ? new Response('no', { status: 500 }) : replyFor(b),
+    });
+    await runMonthlyReportCron(u.userId, env.DB, 'k', [], at('2027-01-01'), 'first', f);
+    let row = await getReportRow(u.userId, env.DB, '2026-12');
+    expect(JSON.parse(row?.data_json as string).year.incomeCents).toBe(6_800_000);
+    expect(JSON.parse(row?.narrative_json as string).year ?? null).toBeNull();
+    expect(JSON.parse(row?.narrative_json as string).summary).toBe('A steady month.');
+    fail = false;
+    expect(await generateAndStore(u.userId, env.DB, 'k', '2026-12', '2027-01-02', [], f)).toBe(
+      true,
+    );
+    row = await getReportRow(u.userId, env.DB, '2026-12');
+    expect(JSON.parse(row?.narrative_json as string).year.summary).toMatch(/\$1,200/);
+  }, 60_000);
+});

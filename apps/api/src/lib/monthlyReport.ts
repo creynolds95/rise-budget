@@ -31,6 +31,7 @@ import {
   type RawCategory,
   type ReportNarrative,
   type ReportSource,
+  type YearData,
 } from '@rise/shared/report';
 import { emergencyTargetCents, goalProgress, shareAccountBalance } from '@rise/shared/savings';
 import type { SavingsGoal, UserSettings } from '@rise/shared/schemas';
@@ -51,6 +52,7 @@ import {
 } from '../db';
 import { fetchContext, fetchPeers, type ContextOptions } from './reportContext';
 import { FETCH_TIMEOUT_MS, fetchSp500, parseYahoo, type IndexPoint } from './sp500';
+import { computeYearData, generateYearNarrative } from './yearReview';
 
 /**
  * The monthly report (SPEC §12.6). `computeReportData` is plain SQL and arithmetic and always
@@ -536,6 +538,43 @@ export async function generateNarrative(
   );
 }
 
+/**
+ * The December report (the one written in January) also carries the year's recap: its figures
+ * always, its written lines when the model answers. Fails soft at every step: no year data or
+ * no answer leaves the ordinary monthly brief exactly as it was.
+ */
+async function addYear(
+  userId: UserId,
+  db: D1Database,
+  apiKey: string | undefined,
+  month: string,
+  data: ReportData,
+  r: ModelResult | null,
+  fetcher: typeof fetch,
+  opts: ReportOptions,
+): Promise<{ data: ReportData; r: ModelResult | null }> {
+  if (!month.endsWith('-12')) return { data, r };
+  const year: YearData | null = await computeYearData(
+    userId,
+    db,
+    Number(month.slice(0, 4)),
+    opts,
+  ).catch(() => null);
+  if (!year) return { data, r };
+  const withYear = { ...data, year };
+  if (!r || !apiKey) return { data: withYear, r };
+  const y = await generateYearNarrative(apiKey, year, data, fetcher);
+  if (!y) return { data: withYear, r };
+  return {
+    data: withYear,
+    r: {
+      narrative: { ...r.narrative, year: y.narrative },
+      inputTokens: r.inputTokens + y.inputTokens,
+      outputTokens: r.outputTokens + y.outputTokens,
+    },
+  };
+}
+
 /** Store a computed report; `r` null is the figures-only report (no written note). */
 async function storeReport(
   userId: UserId,
@@ -566,9 +605,10 @@ export async function generateAndStore(
   fetcher: typeof fetch = fetch,
   opts: ReportOptions = NO_OPTS,
 ): Promise<boolean> {
-  const data = await computeReportData(userId, db, month, today, goals, fetcher, opts);
-  const r = await generateNarrative(apiKey, data, fetcher);
-  if (!r) return false;
+  const base = await computeReportData(userId, db, month, today, goals, fetcher, opts);
+  const first = await generateNarrative(apiKey, base, fetcher);
+  if (!first) return false;
+  const { data, r } = await addYear(userId, db, apiKey, month, base, first, fetcher, opts);
   await storeReport(userId, db, month, data, r);
   return true;
 }
@@ -607,9 +647,10 @@ export async function runMonthlyReportCron(
   // next hourly tick tries again, and the nightly retry on the 2nd is the backstop.
   if (opts.syncedSince && !(await hadSyncRunSince(userId, db, opts.syncedSince, '')))
     return 'waiting';
-  const data = await computeReportData(userId, db, month, today, goals, fetcher, opts);
-  const r = apiKey ? await generateNarrative(apiKey, data, fetcher) : null;
-  if (apiKey && !r && day < 3) return 'failed';
+  const base = await computeReportData(userId, db, month, today, goals, fetcher, opts);
+  const first = apiKey ? await generateNarrative(apiKey, base, fetcher) : null;
+  if (apiKey && !first && day < 3) return 'failed';
+  const { data, r } = await addYear(userId, db, apiKey, month, base, first, fetcher, opts);
   await storeReport(userId, db, month, data, r);
   return apiKey && !r ? 'failed' : 'done';
 }

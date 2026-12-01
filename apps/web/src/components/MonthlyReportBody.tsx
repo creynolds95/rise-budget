@@ -234,7 +234,7 @@ function SourcesLine({ sources }: { sources: ReportData['sources'] }) {
 
 const pct = (bp: number) => `${(bp / 100).toFixed(1)}%`;
 
-function Card({
+export function Card({
   title,
   text,
   section,

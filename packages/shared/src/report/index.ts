@@ -12,6 +12,7 @@ import {
   ReportSplit,
 } from './plan';
 import { SAVINGS_BENCHMARK } from './benchmarks';
+import { YearData, YearNarrative } from './year';
 import { ReportOutside, ReportSource, type OutsidePrice, type OutsideRate } from './outside';
 import {
   REPORT_CONFIG,
@@ -31,6 +32,7 @@ export * from './csv';
 export * from './context';
 export * from './outside';
 export * from './plan';
+export * from './year';
 
 /**
  * The monthly report (SPEC §12.6). Everything numeric is computed here and in SQL; the model
@@ -171,6 +173,8 @@ export const ReportData = z.object({
   priorities: z.string().default(''),
   /** What last month's report said at the top, so this one can say how it turned out. */
   lastMonthSaid: z.string().default(''),
+  /** The calendar-year recap, only on the December report (the one written in January). */
+  year: YearData.nullish(),
   /** The items last month's report flagged or asked about, for the follow-through line. */
   lastMonthFlags: z.array(z.string()).max(3).default([]),
 });
@@ -205,6 +209,8 @@ export const ReportNarrative = z.object({
   followUp: z.string().max(260).default(''),
   /** A fact the owner may want kept for later months; empty when nothing unique showed up. */
   lifeNote: z.string().max(160),
+  /** The year's written lines, only on the December report; written by a second call. */
+  year: YearNarrative.nullish(),
 });
 export type ReportNarrative = z.infer<typeof ReportNarrative>;
 

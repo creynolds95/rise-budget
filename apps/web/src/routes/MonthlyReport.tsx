@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { YearReportBody } from '../components/YearReportBody';
 import { markReportSeen } from '../lib/reportSeen';
 import { MonthlyReportBody } from '../components/MonthlyReportBody';
 import { Skeleton } from '../components/primitives/Skeleton';
@@ -32,6 +33,7 @@ function Finished({ month }: { month: string }) {
   const q = useMonthlyReport(month);
   const write = useWriteMonthlySummary();
   const set = useSetMonthlyReport();
+  const [view, setView] = useState<'year' | 'month'>('year');
   const me = useMe().data;
   if (!q.data) return <Skeleton className="mt-4 h-64 w-full" />;
   const { report, keySet, lifeNotes } = q.data;
@@ -46,7 +48,30 @@ function Finished({ month }: { month: string }) {
         { month, text: proposed, status },
       ].slice(-12),
     });
-  return (
+  const year = report.data.year;
+  if (year && view === 'year')
+    return (
+      <>
+        <ViewSwitch view={view} onChange={setView} month={month} />
+        <YearReportBody year={year} n={report.narrative?.year} />
+        {keySet && (
+          <button
+            type="button"
+            disabled={write.isPending}
+            onClick={() => write.mutate(month)}
+            className="mt-6 min-h-11 w-full rounded-input bg-sage-600 type-body font-semibold text-surface disabled:opacity-60"
+          >
+            {write.isPending ? 'Writing…' : 'Run again'}
+          </button>
+        )}
+        {write.isError && (
+          <p role="alert" className="mt-2 type-caption text-clay-text">
+            The summary could not be written. Try again.
+          </p>
+        )}
+      </>
+    );
+  const body = (
     <MonthlyReportBody
       report={report}
       voting={{
@@ -78,5 +103,49 @@ function Finished({ month }: { month: string }) {
           : undefined
       }
     />
+  );
+  return year ? (
+    <>
+      <ViewSwitch view={view} onChange={setView} month={month} />
+      {body}
+    </>
+  ) : (
+    body
+  );
+}
+
+/** Year in Review and the month itself, on the December brief. */
+function ViewSwitch({
+  view,
+  onChange,
+  month,
+}: {
+  view: 'year' | 'month';
+  onChange: (v: 'year' | 'month') => void;
+  month: string;
+}) {
+  const opts = [
+    ['year', `${month.slice(0, 4)} year`],
+    ['month', monthName(month, false)],
+  ] as const;
+  return (
+    <div
+      role="tablist"
+      aria-label="Report view"
+      className="mt-4 flex rounded-input bg-hairline p-1"
+    >
+      {opts.map(([v, label]) => (
+        <button
+          key={v}
+          role="tab"
+          type="button"
+          aria-selected={view === v}
+          onClick={() => onChange(v)}
+          className={`min-h-9 flex-1 rounded-input type-body ${view === v ? 'bg-surface font-semibold shadow-soft' : 'text-ink-muted'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
