@@ -849,22 +849,35 @@ insight, never advice. The figures always work; the written summary is optional.
   and lows. With an `EIA_API_KEY` secret, the EIA's weekly regular-gasoline price for the
   ZIP's state region (PADD) is added the same way. No budget data leaves with these requests.
 - **Written note** (optional, opt-in): one call to the latest Claude Haiku model at medium
-  effort with structured JSON output, in a newsletter voice: conversational, light, context
-  not advice. One or two sentences per section, any section may be empty and is then skipped,
-  no lists of percentages, no remarks that the biggest fixed costs are the biggest. Every
-  amount, percent and temperature is given to the model only as a formatted string, and every
-  number in the answer is checked against what it was given: a sentence, bullet or chip with
-  any other number is dropped; if anything was dropped it asks once more and keeps the cleaner
-  answer. Only aggregates are sent: category names, totals, weather and gas figures, index
-  returns, goal names and progress, never merchants, descriptions, account names or numbers.
+  effort with structured JSON output. The page is a newsletter: five sections (the story, saving,
+  spending, peers, prices), each a small fixed tag over a short headline the model writes (a
+  light pun when one comes naturally, never numbers in it), a two-to-three sentence lead that
+  says what happened and by how much and names the comparison, up to three points that each
+  open with one of five fixed run-in labels ("What's the point?", "Big picture:", "Zoom out:",
+  "Why it moved:", "Worth a look:"), and at most one light aside that contains no numbers and
+  never jokes about bad news (debt, big overages, losses). Then "What else is brewing" (up to
+  five quick hits, each opening with its key phrase), a dated calendar for the month ahead, one
+  closing question, and the follow-through line. Comparisons run own history first, then a peer
+  group, then the U.S. average, and outside prices are always quoted "as of" their date. The
+  calendar's dates are computed in code (US holidays, tax deadlines, clock changes) and given to
+  the model, which only chooses among them. Any part may be empty and is then skipped; a section
+  whose lead is empty is skipped whole. Reports written before this shape (one card per topic)
+  still render in the card layout, and a figures-only report keeps it too; "All the figures"
+  under the newsletter holds the full chart set. Every amount, percent and temperature is given
+  to the model only as a formatted string, and every number in the answer is checked against
+  what it was given: a sentence, point, bullet or headline with any other number is dropped, and
+  an aside with any number at all is dropped; if anything was dropped it asks once more and keeps
+  the cleaner answer. Only aggregates are sent: category names, totals, weather and gas figures,
+  index returns, goal names and progress, never merchants, descriptions, account names or numbers.
 - **Follow-through**: the note keeps up to three short `flags` (items it flagged or asked the
   owner about) inside its stored narrative. The next report gets last month's flags as input
   (`lastMonthFlagged`) and may write one `followUp` line on how they turned out, from that
   month's figures only. No flags, no stored report or an older one without them: the line is
   skipped, and the code blanks it even if the model writes one. It goes through the same
   number check as every other sentence.
-- **Section thumbs**: each written section (story, since last month, movers, plan, year ago,
-  saving, net worth, typical households, goals, next month) has an up and a down thumb. One
+- **Section thumbs**: each written section (story, spending, saving, peers, prices, quick hits,
+  calendar, since last month; older reports also movers, plan, year ago, net worth, typical
+  households, goals) has an up and a down thumb. One
   vote per section per month, stored in `settings.monthlyReport.votes` (newest 24 months),
   tapping the chosen thumb again clears it. The connector's `review_activity` returns the
   totals and the month-by-month votes as `briefFeedback`, for tuning the prompt. The votes
