@@ -85,6 +85,7 @@ describe('schemas', () => {
         toReview: false,
         paycheck: false,
         manualLoan: false,
+        monthlyReport: true,
       },
       balanceAlerts: { minCents: 10_000, accounts: [] },
       monthlyReport: {

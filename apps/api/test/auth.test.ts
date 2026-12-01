@@ -505,6 +505,7 @@ describe('T16 auth middleware + error contract', () => {
         toReview: false,
         paycheck: false,
         manualLoan: false,
+        monthlyReport: true,
       },
       balanceAlerts: { minCents: 10_000, accounts: [] },
       monthlyReport: {

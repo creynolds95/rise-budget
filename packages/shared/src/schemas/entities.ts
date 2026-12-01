@@ -284,6 +284,8 @@ export const PushSettings = z.object({
   paycheck: z.boolean().default(false),
   /** A manual loan's balance changed (a scheduled paydown counts). */
   manualLoan: z.boolean().default(false),
+  /** The Monthly Brief finished writing (on the 1st). Also needs the Alerts switch on. */
+  monthlyReport: z.boolean().default(true),
 });
 export type PushSettings = z.infer<typeof PushSettings>;
 export const PUSH_DEFAULTS: PushSettings = {
@@ -299,6 +301,7 @@ export const PUSH_DEFAULTS: PushSettings = {
   toReview: false,
   paycheck: false,
   manualLoan: false,
+  monthlyReport: true,
 };
 
 /**
