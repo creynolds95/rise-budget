@@ -115,28 +115,33 @@ describe('phone sections', () => {
 });
 
 describe('upcomingBills', () => {
+  // Recurring series store money out as positive, money in as negative.
   const s = (id: string, date: string | null, cents: number, status = 'active') =>
     ({ id, nextExpectedDate: date, expectedAmountCents: cents, status }) as never;
-  it('lists bills in the window, soonest first, capped at three', () => {
+  it('lists bills in the window, soonest first, capped at three, as negatives', () => {
     const out = upcomingBills(
       [
-        s('c', '2026-12-12', -8500),
-        s('a', '2026-12-01', -195000),
-        s('b', '2026-12-08', -12000),
-        s('d', '2026-12-10', -5000),
+        s('c', '2026-12-12', 8500),
+        s('a', '2026-12-01', 195000),
+        s('b', '2026-12-08', 12000),
+        s('d', '2026-12-10', 5000),
       ],
       '2026-12-01',
     );
     expect(out.map((x) => x.id)).toEqual(['a', 'b', 'd']);
+    expect(out.every((x) => x.cents < 0)).toBe(true);
   });
-  it('skips paychecks, ended series, past dates and bills beyond the window', () => {
+  it('shows a paycheck as positive, not as a bill', () => {
+    const out = upcomingBills([s('pay', '2026-12-04', -272700)], '2026-12-01');
+    expect(out).toEqual([{ id: 'pay', date: '2026-12-04', cents: 272700 }]);
+  });
+  it('skips ended series, past dates, far dates and unscheduled ones', () => {
     const out = upcomingBills(
       [
-        s('pay', '2026-12-04', 500000),
-        s('end', '2026-12-05', -1000, 'ended'),
-        s('past', '2026-11-30', -1000),
-        s('far', '2026-12-20', -1000),
-        s('none', null, -1000),
+        s('end', '2026-12-05', 1000, 'ended'),
+        s('past', '2026-11-30', 1000),
+        s('far', '2026-12-20', 1000),
+        s('none', null, 1000),
       ],
       '2026-12-01',
     );
