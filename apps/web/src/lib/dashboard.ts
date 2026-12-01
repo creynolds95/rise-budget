@@ -1,4 +1,5 @@
-import { DASHBOARD_TILES, type DashboardTile } from '@rise/shared/schemas';
+import { DASHBOARD_TILES, type DashboardTile, type RecurringSeries } from '@rise/shared/schemas';
+import { daysBetween } from './dates';
 
 export const TILE_LABELS: Record<DashboardTile, string> = {
   review: 'Review transactions',
@@ -148,4 +149,36 @@ export function applySection(
   const before = out.slice(0, at).filter((t) => !group.includes(t)).length;
   rest.splice(before, 0, ...next);
   return rest;
+}
+
+/** How far ahead, in days, the Dashboard's "Coming up" looks, and how many bills it lists. */
+export const COMING_UP_DAYS = 14;
+export const COMING_UP_CAP = 3;
+
+/**
+ * The bills (money out) due in the next `days` days, soonest first, at most `limit`. Ended
+ * series, paychecks and dates already past are left out: a past date has no proof of payment
+ * here, so it is not listed as upcoming.
+ */
+export function upcomingBills(
+  series: readonly Pick<
+    RecurringSeries,
+    'id' | 'status' | 'nextExpectedDate' | 'expectedAmountCents'
+  >[],
+  today: string,
+  days = COMING_UP_DAYS,
+  limit = COMING_UP_CAP,
+): { id: string; date: string; cents: number }[] {
+  return series
+    .flatMap((s) =>
+      s.status !== 'ended' &&
+      s.nextExpectedDate &&
+      s.expectedAmountCents < 0 &&
+      s.nextExpectedDate >= today &&
+      daysBetween(today, s.nextExpectedDate) <= days
+        ? [{ id: s.id, date: s.nextExpectedDate, cents: s.expectedAmountCents }]
+        : [],
+    )
+    .sort((a, b) => a.date.localeCompare(b.date) || a.cents - b.cents)
+    .slice(0, limit);
 }

@@ -31,7 +31,7 @@ import {
   RetirementTile,
   SavingsTile,
 } from '../components/DashboardTiles';
-import { effectiveShown, tileOrder } from '../lib/dashboard';
+import { effectiveShown, tileOrder, upcomingBills } from '../lib/dashboard';
 import { overBudgetItems } from '../lib/overBudget';
 import { useHeaderActions } from '../lib/headerActions';
 import { get } from '../lib/api';
@@ -389,6 +389,10 @@ export function Dashboard() {
           period={p}
           expenseCarriedCents={expenseCarriedCents}
           over={over}
+          comingUp={upcomingBills(recurring.data ?? [], today).map((b) => {
+            const s = recurring.data?.find((r) => r.id === b.id);
+            return { ...b, name: s ? merchantName(s) : 'Bill' };
+          })}
           names={byId}
           month={month}
         />
