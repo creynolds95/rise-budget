@@ -91,6 +91,10 @@ try {
     if (narPath) {
       narrative = report.parseNarrative(readFileSync(narPath, 'utf8'));
       if (!narrative) throw new Error(`${narPath} does not fit the narrative schema`);
+      // The app's own number check, so the render shows what the owner would see.
+      const g = report.groundNarrative(narrative, report.buildReportPrompt(data, usd));
+      narrative = g.narrative;
+      say(`number check dropped ${g.dropped} piece(s)`);
     }
     const label = flag('label');
     const { MonthlyBrief } = await server.ssrLoadModule('/src/components/MonthlyBrief.tsx');
