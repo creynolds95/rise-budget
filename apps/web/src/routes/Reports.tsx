@@ -1,6 +1,6 @@
 import { averageCents } from '@rise/shared/reports';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 import { MoneyText } from '../components/primitives/MoneyText';
 import { Skeleton } from '../components/primitives/Skeleton';
 import { series as seriesColors } from '../design/tokens';
@@ -9,12 +9,10 @@ import { addMonths, monthName } from '../lib/dates';
 import { formatCents } from '../lib/money';
 import { useCashFlowReport, useCategories, useMoneyFlow, useToday } from '../lib/queries';
 import { MoneyFlowReportView } from './MoneyFlow';
-import { MonthlyReportView } from './MonthlyReport';
 
 const VIEWS = [
   { key: 'flow', label: 'Cash flow' },
   { key: 'spending', label: 'Spending' },
-  { key: 'monthly', label: 'Monthly' },
 ] as const;
 type ViewKey = (typeof VIEWS)[number]['key'];
 
@@ -55,10 +53,8 @@ export function Reports() {
   const thisMonth = today.slice(0, 7);
   const [params, setParams] = useSearchParams();
   const all = params.get('all') === '1';
-  const [view, setView] = useState<ViewKey>(params.get('view') === 'monthly' ? 'monthly' : 'flow');
-  // The monthly report is of a finished month, so it opens on last month; the charts on this one.
-  const lastMonth = addMonths(thisMonth, -1);
-  const home = view === 'monthly' ? lastMonth : thisMonth;
+  const [view, setView] = useState<ViewKey>('flow');
+  const home = thisMonth;
   const month = params.get('m') ?? home;
   const [flowChart, setFlowChart] = useState<FlowChart>('sankey');
   const [spendingChart, setSpendingChart] = useState<SpendingChart>('pie');
@@ -112,51 +108,48 @@ export function Reports() {
         ))}
       </div>
 
-      {view === 'monthly' ? (
-        <section className="gutter">
-          <MonthlyReportView month={month} />
-        </section>
-      ) : (
-        <>
-          <div className="gutter mt-3 flex items-center justify-between">
-            <p className="type-label text-ink-muted">Chart</p>
-            {view === 'flow' ? (
-              <ChartPicker value={flowChart} options={FLOW_CHARTS} onChange={setFlowChart} />
-            ) : (
-              <ChartPicker
-                value={spendingChart}
-                options={SPENDING_CHARTS}
-                onChange={setSpendingChart}
-              />
-            )}
-          </div>
-
-          <section className="gutter mt-2">
-            {view === 'flow' && flowChart === 'sankey' && (
-              <MoneyFlowReportView month={to} from={from} label={label} />
-            )}
-            {view === 'flow' && flowChart === 'bar' && (
-              <CashFlowBarView end={end} period={period} onTap={tapMonth} />
-            )}
-            {view === 'spending' && spendingChart === 'pie' && <SpendingPieView period={period} />}
-            {view === 'spending' && spendingChart === 'bar' && (
-              <SpendingBarView end={end} period={period} onTap={tapMonth} thisMonth={thisMonth} />
-            )}
-            {view === 'spending' && spendingChart === 'treemap' && (
-              <SpendingTreemapView period={period} />
-            )}
-          </section>
-
-          <section className="gutter mt-3">
-            <Summary
-              end={end}
-              period={period}
-              onMonth={() => select(month)}
-              onAll={() => select(month, true)}
-            />
-          </section>
-        </>
+      {params.get('view') === 'monthly' && (
+        <Navigate to={`/monthly${params.get('m') ? `?m=${params.get('m')}` : ''}`} replace />
       )}
+      <>
+        <div className="gutter mt-3 flex items-center justify-between">
+          <p className="type-label text-ink-muted">Chart</p>
+          {view === 'flow' ? (
+            <ChartPicker value={flowChart} options={FLOW_CHARTS} onChange={setFlowChart} />
+          ) : (
+            <ChartPicker
+              value={spendingChart}
+              options={SPENDING_CHARTS}
+              onChange={setSpendingChart}
+            />
+          )}
+        </div>
+
+        <section className="gutter mt-2">
+          {view === 'flow' && flowChart === 'sankey' && (
+            <MoneyFlowReportView month={to} from={from} label={label} />
+          )}
+          {view === 'flow' && flowChart === 'bar' && (
+            <CashFlowBarView end={end} period={period} onTap={tapMonth} />
+          )}
+          {view === 'spending' && spendingChart === 'pie' && <SpendingPieView period={period} />}
+          {view === 'spending' && spendingChart === 'bar' && (
+            <SpendingBarView end={end} period={period} onTap={tapMonth} thisMonth={thisMonth} />
+          )}
+          {view === 'spending' && spendingChart === 'treemap' && (
+            <SpendingTreemapView period={period} />
+          )}
+        </section>
+
+        <section className="gutter mt-3">
+          <Summary
+            end={end}
+            period={period}
+            onMonth={() => select(month)}
+            onAll={() => select(month, true)}
+          />
+        </section>
+      </>
     </div>
   );
 }

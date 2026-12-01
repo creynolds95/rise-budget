@@ -283,6 +283,7 @@ export function groundNarrative(
     savings: text(n.savings),
     goals: text(n.goals),
     whatsNew: text(n.whatsNew),
+    lookAhead: text(n.lookAhead),
     lifeNote: n.lifeNote && keep(n.lifeNote) ? n.lifeNote : '',
   };
   return { narrative: tidyNarrative(narrative), dropped };

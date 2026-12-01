@@ -7,6 +7,7 @@ import {
   generateNarrative,
   runMonthlyReportCron,
 } from '../src/lib/monthlyReport';
+import { localToday } from '../src/lib/dates';
 import { call, signedInUser } from './helpers/http';
 
 // Every figure and name below is invented.
@@ -23,6 +24,7 @@ const NARRATIVE = {
   savings: '',
   goals: '',
   whatsNew: '',
+  lookAhead: '',
   lifeNote: '',
 };
 
@@ -263,7 +265,7 @@ describe('monthly report: the monthly cron step', () => {
 describe('monthly report: ready for the Dashboard card', () => {
   it('says nothing until last month is stored, then names it; off switch hides it', async () => {
     const { u, api } = await seed();
-    const month = new Date().toISOString().slice(0, 7);
+    const month = localToday('America/Chicago').slice(0, 7);
     const last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 2, 1))
       .toISOString()
       .slice(0, 7);
@@ -474,5 +476,27 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     const down = (async () => new Response('no', { status: 500 })) as unknown as typeof fetch;
     const dead = await run(ZIP, 'k', down);
     expect([dead.weather, dead.gas]).toEqual([null, null]);
+  });
+
+  it("carries the owner's words and last month's summary into the data", async () => {
+    const { u } = await seed();
+    await env.DB.prepare(
+      "INSERT INTO monthly_report (user_id, period_id, generated_at, model, data_json, narrative_json) VALUES (?1, '2026-08', '2026-09-01T16:00:00Z', 'm', '{}', ?2)",
+    )
+      .bind(u.userId, JSON.stringify({ ...NARRATIVE, summary: 'Power was up in August.' }))
+      .run();
+    const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null, {
+      zip: '',
+      lifeNotes: [],
+      profile: 'A small family.',
+      priorities: 'Pay down loans.',
+    });
+    expect([data.profile, data.priorities, data.lastMonthSaid]).toEqual([
+      'A small family.',
+      'Pay down loans.',
+      'Power was up in August.',
+    ]);
+    const none = await computeReportData(u.userId, env.DB, '2026-11', '2026-12-02', [], null);
+    expect(none.lastMonthSaid).toBe('');
   });
 });

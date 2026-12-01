@@ -32,6 +32,6 @@ export function reportCard(
   if (!ready || seen.includes(ready.month)) return null;
   return {
     text: `Your ${monthLabel(ready.month)} report is ready`,
-    to: `/settings/reports?m=${ready.month}&view=monthly&from=Dashboard|/`,
+    to: `/monthly?m=${ready.month}&from=Dashboard|/`,
   };
 }

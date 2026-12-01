@@ -83,9 +83,19 @@ export interface ReportOptions extends ContextOptions {
   retirement?: readonly { accountId: string; monthlyCents: number }[];
   /** Loan accounts by the plan's group, for the payoff rows. */
   loanGroups?: readonly { accountId: string; group: 'student' | 'mortgage' }[];
+  /** The owner's own words about the household and its goals. */
+  profile?: string;
+  priorities?: string;
 }
 
 const NO_OPTS: ReportOptions = { zip: '', lifeNotes: [] };
+
+/** The top of last month's written report, for the follow-through; empty when none. */
+async function lastMonthSaid(userId: UserId, db: D1Database, prev: string): Promise<string> {
+  const row = await getReportRow(userId, db, prev);
+  if (!row) return '';
+  return parseNarrative(row.narrative_json)?.summary ?? '';
+}
 
 export async function computeReportData(
   userId: UserId,
@@ -364,6 +374,9 @@ export async function computeReportData(
     weather: ext?.weather ?? null,
     gas: ext?.gas ?? null,
     lifeNotes: [...opts.lifeNotes],
+    profile: opts.profile ?? '',
+    priorities: opts.priorities ?? '',
+    lastMonthSaid: await lastMonthSaid(userId, db, prev),
   });
 }
 
@@ -540,6 +553,8 @@ export function contextOptions(
         ...settings.follow.rules.map((r) => r.accountId),
       ]),
     ],
+    profile: settings.monthlyReport.profile,
+    priorities: settings.monthlyReport.priorities,
     retirement: settings.retirement?.contributions ?? [],
     loanGroups: (settings.debt?.loans ?? []).map((l) => ({
       accountId: l.accountId,

@@ -220,6 +220,7 @@ describe('narrative', () => {
     savings: '',
     goals: 'g',
     whatsNew: 'k',
+    lookAhead: '',
     lifeNote: '',
   };
   it('accepts a valid object and trims long strings', () => {
@@ -233,7 +234,7 @@ describe('narrative', () => {
       }),
     );
     expect(long?.movers).toHaveLength(420);
-    expect(long?.summary).toHaveLength(360);
+    expect(long?.summary).toHaveLength(640);
     expect(long?.chips[0]?.text).toHaveLength(48);
   });
   it('rejects junk', () => {
@@ -296,6 +297,9 @@ const data: ReportData = {
   weather: null,
   gas: null,
   lifeNotes: [],
+  profile: '',
+  priorities: '',
+  lastMonthSaid: '',
 };
 
 describe('prompt and fallback', () => {
@@ -351,6 +355,7 @@ describe('prompt and fallback', () => {
     expect(p).toContain('"goalPct":"15%"');
     expect(p).toContain('"usAveragePct":"3.8%"');
     expect(p).toContain('"usAverageAsOf":"September 2026"');
+    expect(p).toContain('"household":{"has":[]');
     expect(p).toContain('"shareOfIncome"');
     expect(p).not.toMatch(/Bp"/);
   });

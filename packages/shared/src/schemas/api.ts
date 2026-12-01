@@ -99,6 +99,8 @@ export const PatchSettingsBody = z.object({
         .regex(/^(\d{5})?$/)
         .optional(),
       lifeNotes: z.array(LifeNote).max(12).optional(),
+      profile: z.string().max(400).optional(),
+      priorities: z.string().max(300).optional(),
     })
     .optional(),
   splash: SplashSettings.optional(),

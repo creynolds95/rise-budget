@@ -179,3 +179,31 @@ export function budgetPicture(
     childcareBp: childcare > 0 ? share(childcare) : null,
   };
 }
+
+/**
+ * Where this month sits against the household's own recent months, in plain words: its own
+ * history is a fairer comparison than a national average. Only streaks and extremes across at
+ * least four months, from figures the report already holds.
+ */
+export function ownHistory(
+  netWorthTrendCents: readonly number[],
+  categories: readonly { name: string; cents: number; trend: readonly number[] }[],
+  minCents = 5_000,
+): string[] {
+  const out: string[] = [];
+  let up = 0;
+  for (let i = netWorthTrendCents.length - 1; i > 0; i--) {
+    if ((netWorthTrendCents[i] as number) > (netWorthTrendCents[i - 1] as number)) up++;
+    else break;
+  }
+  if (up >= 2) out.push(`Net worth has risen ${up} months in a row.`);
+  for (const c of categories) {
+    if (c.trend.length < 4 || c.cents < minCents || c.name === 'Everything else') continue;
+    const before = c.trend.slice(0, -1);
+    if (c.cents > Math.max(...before))
+      out.push(`${c.name} is its highest in ${c.trend.length} months.`);
+    else if (c.cents < Math.min(...before))
+      out.push(`${c.name} is its lowest in ${c.trend.length} months.`);
+  }
+  return out.slice(0, 5);
+}

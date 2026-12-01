@@ -87,7 +87,7 @@ describe('schemas', () => {
         manualLoan: false,
       },
       balanceAlerts: { minCents: 10_000, accounts: [] },
-      monthlyReport: { zip: '', lifeNotes: [] },
+      monthlyReport: { zip: '', lifeNotes: [], profile: '', priorities: '' },
       splash: { enabled: true, name: '', est: '', scripture: [], quotes: [] },
     });
     expect(u.timezone).toBe('America/Chicago');

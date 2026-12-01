@@ -9,7 +9,7 @@ describe('report card', () => {
   it('shows for a ready report and links to the Monthly tab', () => {
     expect(reportCard({ month: '2026-10' }, [], label)).toEqual({
       text: 'Your October report is ready',
-      to: '/settings/reports?m=2026-10&view=monthly&from=Dashboard|/',
+      to: '/monthly?m=2026-10&from=Dashboard|/',
     });
     expect(reportCard(null, [], label)).toBeNull();
   });

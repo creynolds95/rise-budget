@@ -262,7 +262,6 @@ export interface MonthlyReportResponse {
   report: MonthlyReport;
   /** The deployment has an Anthropic key, so a summary can be written. */
   keySet: boolean;
-  zip: string;
   /** Gas prices need a free EIA key on the deployment. */
   gasKeySet: boolean;
   lifeNotes: LifeNote[];
@@ -298,8 +297,12 @@ export function useWriteMonthlySummary() {
 export function useSetMonthlyReport() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: { zip?: string; lifeNotes?: LifeNote[] }) =>
-      api('PATCH', '/me/settings', { monthlyReport: patch }),
+    mutationFn: (patch: {
+      zip?: string;
+      lifeNotes?: LifeNote[];
+      profile?: string;
+      priorities?: string;
+    }) => api('PATCH', '/me/settings', { monthlyReport: patch }),
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: ['reports', 'monthly'] }),
