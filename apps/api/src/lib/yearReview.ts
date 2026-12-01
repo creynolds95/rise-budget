@@ -181,11 +181,11 @@ async function askYear(
         system: YEAR_SYSTEM,
         messages: [{ role: 'user', content: prompt }],
         output_config: {
-          effort: 'medium',
+          effort: 'low',
           format: { type: 'json_schema', schema: YEAR_JSON_SCHEMA },
         },
       }),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(45_000),
     });
     if (!res.ok) return null;
     const body = (await res.json()) as {
