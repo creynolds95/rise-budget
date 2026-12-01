@@ -15,6 +15,13 @@ migrations_dir = "migrations"
 binding = "BACKUPS"
 bucket_name = "rise-backups"
 
+# Monthly Brief "Run again": the model call can take minutes, so it runs as a Workflow the app
+# polls (src/lib/briefJob.ts). Workflows are on the free plan and need no setup beyond this.
+[[workflows]]
+name = "rise-brief"
+binding = "BRIEF"
+class_name = "BriefWorkflow"
+
 # Workers Static Assets: the web build, served from this same Worker (ARCHITECTURE §1). Any
 # path not matching a built file falls back to index.html for client-side routing, except
 # /api/*, which always reaches the Worker itself.

@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { NonRetryableError } from 'cloudflare:workflows';
 import { getReportRow } from '../src/db';
+import { briefJobId, briefJobState, ownsBriefJob, runBriefJob } from '../src/lib/briefJob';
 import {
   computeReportData,
   generateAndStore,
@@ -1191,4 +1193,55 @@ describe('monthly report: the January year in review', () => {
     row = await getReportRow(u.userId, env.DB, '2026-12');
     expect(JSON.parse(row?.narrative_json as string).year.summary).toMatch(/\$1,200/);
   }, 60_000);
+});
+
+describe('monthly report: the background job behind Run again', { timeout: 30_000 }, () => {
+  const withKey = { ...env, ANTHROPIC_API_KEY: 'k' };
+
+  it('writes the brief and replaces the stored one', async () => {
+    const { u } = await seed();
+    const { f } = fakeFetch();
+    vi.stubGlobal('fetch', f);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    await runBriefJob(withKey, { userId: u.userId, month: '2026-09' });
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).not.toBeNull();
+  });
+
+  it('on failure says why and leaves the previous brief untouched', async () => {
+    const { u } = await seed();
+    const ok = fakeFetch();
+    vi.stubGlobal('fetch', ok.f);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    await runBriefJob(withKey, { userId: u.userId, month: '2026-09' });
+    const before = await getReportRow(u.userId, env.DB, '2026-09');
+    vi.stubGlobal('fetch', fakeFetch({ model: () => new Response('{}', { status: 429 }) }).f);
+    await expect(runBriefJob(withKey, { userId: u.userId, month: '2026-09' })).rejects.toThrow(
+      /rate limiting/,
+    );
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toEqual(before);
+  });
+
+  it('does not retry a rejected key, and needs a key at all', async () => {
+    const { u } = await seed();
+    vi.stubGlobal('fetch', fakeFetch({ model: () => new Response('{}', { status: 401 }) }).f);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const e = await runBriefJob(withKey, { userId: u.userId, month: '2026-09' }).catch(
+      (x: unknown) => x,
+    );
+    expect(e).toBeInstanceOf(NonRetryableError);
+    await expect(runBriefJob(env, { userId: u.userId, month: '2026-09' })).rejects.toThrow(
+      /API key/,
+    );
+  });
+
+  it('maps workflow statuses, and a job id belongs to its user', () => {
+    expect(['queued', 'running', 'waiting', 'paused'].map(briefJobState)).toEqual(
+      Array(4).fill('writing'),
+    );
+    expect(briefJobState('complete')).toBe('done');
+    expect(briefJobState('errored')).toBe('failed');
+    const id = briefJobId('user-a', '2026-09');
+    expect(ownsBriefJob('user-a', id)).toBe(true);
+    expect(ownsBriefJob('user-b', id)).toBe(false);
+  });
 });

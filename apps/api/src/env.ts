@@ -6,6 +6,8 @@ export interface Env {
   JWT_SECRET: string;
   /** base64 32-byte AES-GCM key encrypting TOTP secrets at rest. Worker Secret. */
   TOTP_KEY: string;
+  /** Workflow that writes the Monthly Brief in the background (lib/briefJob.ts). */
+  BRIEF?: Workflow<import('./lib/briefJob').BriefJobParams>;
   RP_ID: string;
   RP_ORIGIN: string;
   RP_NAME: string;

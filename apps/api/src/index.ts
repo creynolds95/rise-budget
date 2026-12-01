@@ -266,4 +266,6 @@ function log(entry: Record<string, unknown>) {
   (entry['ok'] ? console.log : console.error)(JSON.stringify({ cron: true, ...entry }));
 }
 
+export { BriefWorkflow } from './lib/briefJob';
+
 export default { fetch: app.fetch, scheduled } satisfies ExportedHandler<Env>;

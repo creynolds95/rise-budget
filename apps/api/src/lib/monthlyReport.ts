@@ -447,12 +447,12 @@ export async function computeReportData(
 }
 
 /**
- * The Brief's answer is long (five sections), so one call can take well over 25 s. A Worker may
- * wait on an outbound fetch, but Cloudflare drops the owner's request at 100 s, so the whole
- * model step (both attempts) stays under MODEL_BUDGET_MS.
+ * The Brief's answer is long (five sections), so one call can take well over 25 s. Both callers
+ * (the cron and the background job behind "Run again") run outside an owner's request, so they
+ * may wait minutes; the whole model step (both attempts) stays under MODEL_BUDGET_MS.
  */
-const MODEL_TIMEOUT_MS = 80_000;
-const MODEL_BUDGET_MS = 92_000;
+const MODEL_TIMEOUT_MS = 240_000;
+const MODEL_BUDGET_MS = 420_000;
 /** A second attempt needs at least this long to be worth starting. */
 const MIN_RETRY_MS = 25_000;
 
