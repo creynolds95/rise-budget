@@ -142,7 +142,7 @@ export function Accounts() {
         if (group.length === 0) return null;
         const total = group.reduce((n, a) => n + (a.includeInNetWorth ? a.balanceCents : 0), 0);
         return (
-          <section key={kind} className="gutter mt-6">
+          <section key={kind} className="gutter mt-4">
             <div className="overflow-hidden rounded-card bg-surface shadow-soft">
               <h2 className="flex items-baseline justify-between gap-3 border-b border-hairline px-4 pt-3 pb-2.5 text-ink">
                 <span className="font-serif text-[22px] leading-7 tracking-[-0.01em]">{label}</span>

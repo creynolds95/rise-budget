@@ -473,7 +473,7 @@ function GroupSection({
         onClick={() => setOpen(!open)}
         className="gutter flex min-h-10 w-full items-center justify-between text-left"
       >
-        <h3 className="type-label text-ink-muted">
+        <h3 className="type-label font-bold text-ink-muted">
           <span className="inline-flex items-center gap-1">
             <Disclosure open={open} />
             {group.name}
