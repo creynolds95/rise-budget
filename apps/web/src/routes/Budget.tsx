@@ -467,13 +467,13 @@ function GroupSection({
   }, 0);
   const groupOver = remainingTotal < 0;
   return (
-    <section className="mt-3 first:mt-0">
+    <section className="mt-4 first:mt-0">
       <button
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="gutter flex min-h-10 w-full items-center justify-between text-left"
       >
-        <h3 className="type-label text-ink-muted">
+        <h3 className="type-label font-bold text-ink-muted">
           <span className="inline-flex items-center gap-1">
             <Disclosure open={open} />
             {group.name}
