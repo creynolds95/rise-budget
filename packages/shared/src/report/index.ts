@@ -29,6 +29,7 @@ import {
 } from './context';
 
 export * from './benchmarks';
+export * from './briefNotes';
 export * from './calendar';
 export * from './changelog';
 export * from './csv';
@@ -235,8 +236,6 @@ export const ReportNarrative = z.object({
     .array(z.object({ when: z.string().max(14), text: z.string().max(160) }))
     .max(5)
     .default([]),
-  /** One closing question to the reader. */
-  question: z.string().max(180).default(''),
   /** One to three short sentences at the very top: what is worth knowing about the month. For the newsletter shape this is the story's lead, kept here for the notification. */
   summary: z.string().max(640).default(''),
   // Older card shape.
@@ -536,7 +535,7 @@ export const REPORT_MODEL = 'claude-haiku-5-5';
 
 export const REPORT_SYSTEM = `You write the Monthly Brief for one household: a short newsletter about last month's budget, in the voice of a good morning email. Plain words, short paragraphs, light and warm, quick to read on a phone. It explains what changed and by how much; it does not alarm, advise or judge. It is not going to change anyone's life.
 
-STRUCTURE. You write five sections as JSON blocks (story, saving, spending, peers, prices), then quickHits, calendar, question, followUp, flags, peerGroup and lifeNote. A section is a block with:
+STRUCTURE. You write five sections as JSON blocks (story, saving, spending, peers, prices), then quickHits, calendar, followUp, flags, peerGroup and lifeNote. A section is a block with:
 - title: a short headline, five to nine words, with a light pun or twist when one comes naturally and otherwise plain. It says what happened ("Groceries crept, gas slid"), not what the section is. No numbers in a title.
 - lead: two or three sentences saying what happened and by how much, with the comparison named every time it has a number (your own average, your own last month, a peer group, the U.S. average, "as of" a month).
 - points: zero to three, each opening with ONE of these fixed labels, chosen because it answers the question the reader would ask next: "What's the point?" (what it means for the household), "Big picture:" (how it fits the larger trend or the goals), "Zoom out:" (how it compares with the longer record or other households), "Why it moved:" (a cause the input supports), "Worth a look:" (one thing the owner may want to check). Use a label at most once per section. Each point is one or two short sentences and adds something the lead did not say.
@@ -551,7 +550,6 @@ peers: how the household sits against a fair peer group, only when outside.peerG
 prices: what prices did, only from input.outside and the gas and weather comparisons, to explain a line the household actually has (groceries, fuel, utilities, dining out, mortgage rate, home prices). It trails the month by about a month: say "latest available: <latestAvailable>" the first time and quote each asOf label. Quote figures exactly as given. Leave the block empty when outside is absent.
 quickHits: up to five bullets, each opening with the key phrase in lead (two to six words, such as "Mortgage steady" or "Two goals on track") and one short sentence of text. Use them for what the sections do not cover: loan and mortgage progress, goals, retirement, net worth and what moved it (investments, market, loans, savings, cash, home), what is new in the app (whatsNew: say it is new, never give a date). Never remark that the biggest fixed costs (mortgage, rent, loans, insurance) are the biggest or that they stayed the same; a change in one is news.
 calendar: two to five items for the month ahead, each with when (the date text exactly as given, such as "Dec 15") and one short line. Choose from input.calendar.dates (real dates) and from what household.profile, priorities and lifeNotes say; never invent a date, a bill or an amount, and say "typically" for anything that varies. Only items that bear on this household's money; skip the rest.
-question: one closing question to the reader, tied to something in this Brief, open and easy to answer. It is the only question in the Brief. Never a directive.
 
 FOLLOW-THROUGH. lastMonthFlagged lists the items last month's Brief flagged or asked about (empty when none), and lastMonthSaid is what it said at the top. followUp: one or two sentences on how a flagged item turned out, only from this month's figures ("Dining out came back down", "still climbing"); skip any item the figures do not settle; empty when lastMonthFlagged is empty. flags: up to three short notes (a category and what you said about it, with the figures as given) on anything this Brief flags or asks the owner about, so next month can check back; empty when you flagged nothing.
 
@@ -599,7 +597,6 @@ export const REPORT_JSON_SCHEMA = {
     'prices',
     'quickHits',
     'calendar',
-    'question',
     'flags',
     'followUp',
     'peerGroup',
@@ -629,7 +626,6 @@ export const REPORT_JSON_SCHEMA = {
         properties: { when: { type: 'string' }, text: { type: 'string' } },
       },
     },
-    question: { type: 'string' },
     flags: { type: 'array', items: { type: 'string' } },
     followUp: { type: 'string' },
     peerGroup: { type: 'string' },
@@ -1037,7 +1033,6 @@ export function parseNarrativeDetailed(
           return p;
         });
     }
-    o['question'] = clip(o['question'], 180);
     if (Array.isArray(o['quickHits']))
       o['quickHits'] = o['quickHits'].slice(0, 5).map((h) => {
         if (h && typeof h === 'object') {

@@ -308,7 +308,6 @@ export function groundNarrative(
       const t = text(c.text);
       return t && keep(c.when) ? [{ when: c.when, text: t }] : [];
     }),
-    question: n.question && keep(n.question) ? n.question : '',
     // The notification line reads the story's lead; older reports keep their own summary.
     summary: story.lead || text(n.summary),
     chips: n.chips.filter((c) => keep(c.text)),

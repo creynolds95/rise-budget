@@ -589,7 +589,6 @@ describe('newsletter narrative', () => {
     story: block,
     quickHits: [{ lead: 'Mortgage steady', text: 'Principal paid down $610.' }],
     calendar: [{ when: 'Dec 15', text: 'Check the holiday budget.' }],
-    question: 'What would you trim first?',
   };
   it('parses the new shape, defaults the old fields, and tells the shapes apart', () => {
     const n = parseNarrative(JSON.stringify({ ...full, summary: undefined }));
@@ -614,11 +613,9 @@ describe('newsletter narrative', () => {
       JSON.stringify({
         ...full,
         story: { ...block, lead: 'Word. '.repeat(100) },
-        question: 'q'.repeat(400),
       }),
     );
     expect(long?.story.lead.length).toBeLessThanOrEqual(360);
-    expect(long?.question.length).toBeLessThanOrEqual(180);
   });
   it('the output schema and the stored shape agree', () => {
     const props = Object.keys(REPORT_JSON_SCHEMA.properties).sort();

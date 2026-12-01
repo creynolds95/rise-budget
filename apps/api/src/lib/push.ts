@@ -8,7 +8,12 @@ import {
   type Notice,
   type NoticeInputs,
 } from '@rise/shared/recurring';
-import { firstSentence, parseNarrative } from '@rise/shared/report';
+import {
+  BRIEF_NOTES_PATH,
+  briefNotesPrompt,
+  firstSentence,
+  parseNarrative,
+} from '@rise/shared/report';
 import { PUSH_DEFAULTS, type PushSettings } from '@rise/shared/schemas';
 import {
   clearSentKey,
@@ -293,7 +298,50 @@ export async function runPush(
   if (mark.length > 0) await db.batch(markSentStmts(userId, db, mark));
   let sent = 0;
   for (const n of send) sent += await deliver(userId, db, n, now, inputs.review?.count);
+  sent += await notifyBriefNotes(userId, db, user, now).catch(() => 0);
   return { sent, notices: send.length };
+}
+
+/** From this local hour on the last day, the evening sync asks about notes for the Brief. */
+const BRIEF_NOTES_HOUR = 17;
+
+/**
+ * Last day of the month, evening: "Any notes for your Monthly Brief?" Once per month (remembered
+ * like any other notice), skipped when a kept note already covers the month. Opens the notes box.
+ */
+export async function notifyBriefNotes(
+  userId: UserId,
+  db: D1Database,
+  user: PushUser,
+  now: Date,
+): Promise<number> {
+  const { alerts, push, monthlyReport } = user.settings;
+  if (!alerts.monthlyReport || !push.monthlyReport) return 0;
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: user.timezone,
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(now),
+  );
+  if (hour < BRIEF_NOTES_HOUR) return 0;
+  const month = briefNotesPrompt(localToday(user.timezone, now), monthlyReport.lifeNotes);
+  if (!month) return 0;
+  const key = `brief-notes:${month}`;
+  if ((await sentKeys(userId, db, [key])).has(key)) return 0;
+  // Remembered before sending: a failure part-way never repeats the nudge.
+  await db.batch(markSentStmts(userId, db, [key]));
+  const name = LONG_MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
+  return deliver(
+    userId,
+    db,
+    {
+      title: 'Any notes for your Monthly Brief?',
+      body: `Explain any odd expenses in ${name} before it is written.`,
+      url: BRIEF_NOTES_PATH,
+    },
+    now,
+  );
 }
 
 const LONG_MONTHS = [

@@ -49,7 +49,7 @@ export function BriefNewsletter({
   const d = report.data;
   const month = report.month;
   const [info, setInfo] = useState(false);
-  const closing = n.question || n.calendar.length > 0;
+  const closing = n.calendar.length > 0;
   return (
     <VotingContext.Provider value={voting ?? null}>
       <div className="mt-4 space-y-4" data-testid="monthly-report">
@@ -156,12 +156,6 @@ export function BriefNewsletter({
                 </ul>
                 <ThumbsRow section="lookAhead" />
               </>
-            )}
-            {n.question && (
-              <div className={n.calendar.length > 0 ? 'mt-5' : ''} data-testid="report-question">
-                <p className="font-serif text-lg font-bold">Question for you</p>
-                <p className="mt-1 type-body">{n.question}</p>
-              </div>
             )}
           </section>
         )}

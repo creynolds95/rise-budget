@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 import { Button } from '../components/primitives/Button';
 import { Group } from '../components/primitives/Group';
 import { Icon } from '../components/primitives/Icon';
+import { briefNotesMonth } from '@rise/shared/report';
 import { addMonths, monthName } from '../lib/dates';
 import { RunReport } from '../components/reportParts';
 import {
@@ -20,7 +22,19 @@ import {
 export function MonthlyReportSettings() {
   const me = useMe().data;
   const set = useSetMonthlyReport();
-  const last = addMonths(useToday().slice(0, 7), -1);
+  const today = useToday();
+  const last = addMonths(today.slice(0, 7), -1);
+  // On the month's last day the note is for this month; after that, for the month just ended.
+  const noteMonth = briefNotesMonth(today);
+  const { hash } = useLocation();
+  const ready = Boolean(me);
+  // The push and the Dashboard banner link to #report-note: land on the box, ready to type.
+  useEffect(() => {
+    if (!ready || hash !== '#report-note') return;
+    const box = document.getElementById('report-note');
+    box?.scrollIntoView({ block: 'center' });
+    box?.focus({ preventScroll: true });
+  }, [ready, hash]);
   if (!me) return null;
   const s = me.settings.monthlyReport;
   const kept = s.lifeNotes.filter((n) => n.status === 'kept');
@@ -74,7 +88,7 @@ export function MonthlyReportSettings() {
         )}
         <Words
           id="report-note"
-          label={`A note for ${monthName(last, true)}`}
+          label={`A note for ${monthName(noteMonth, true)}`}
           placeholder="e.g. The vet bill was a one-time expense"
           value=""
           max={160}
@@ -83,8 +97,8 @@ export function MonthlyReportSettings() {
           onSave={(text) =>
             set.mutate({
               lifeNotes: [
-                ...s.lifeNotes.filter((n) => n.month !== last),
-                { month: last, text, status: 'kept' as const },
+                ...s.lifeNotes.filter((n) => n.month !== noteMonth),
+                { month: noteMonth, text, status: 'kept' as const },
               ].slice(-12),
             })
           }
