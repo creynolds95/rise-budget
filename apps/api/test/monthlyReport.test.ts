@@ -251,6 +251,30 @@ describe('monthly report: the monthly cron step', () => {
     expect((await getReportRow(second.u.userId, env.DB, '2026-09'))?.model).toBe('none');
   });
 
+  it('waits for a sync after the month ended, then writes', async () => {
+    const { u } = await seed();
+    const { f } = fakeFetch();
+    const opts = { zip: '', lifeNotes: [], syncedSince: '2026-10-01T06:00:00Z' };
+    const run = () =>
+      runMonthlyReportCron(u.userId, env.DB, 'k', [], at('2026-10-01'), 'first', f, opts);
+    expect(await run()).toBe('waiting');
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toBeNull();
+    // A sync from the night before does not count; one on the 1st does.
+    await env.DB.prepare(
+      "INSERT INTO sync_run (id, user_id, started_at, status) VALUES ('s1', ?1, '2026-09-30T23:00:00Z', 'ok')",
+    )
+      .bind(u.userId)
+      .run();
+    expect(await run()).toBe('waiting');
+    await env.DB.prepare(
+      "INSERT INTO sync_run (id, user_id, started_at, status) VALUES ('s2', ?1, '2026-10-01T13:15:00Z', 'ok')",
+    )
+      .bind(u.userId)
+      .run();
+    expect(await run()).toBe('done');
+    expect(await run()).toBe('skipped');
+  });
+
   it('rolls over the year: January writes December', async () => {
     const { u } = await seed();
     const { f } = fakeFetch();

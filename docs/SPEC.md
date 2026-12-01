@@ -863,15 +863,18 @@ insight, never advice. The figures always work; the written summary is optional.
   most 12) are given to later reports so a change is explained once. Nothing is kept unasked.
 - **Key**: `ANTHROPIC_API_KEY` Worker secret. Without it the report renders every chart and tile
   and the headline bullets are written by plain code; the "Write summary" button is absent.
-- **When**: on its own, once, on the 1st for the month just ended (the per-minute tick at 16:00
-  UTC, after the morning syncs so the last day's transactions are in). No setting and no
-  mid-month regeneration; the Monthly view offers finished months only. "Write summary" /
-  "Rewrite summary" stays as a manual button (needs a key). With no key the report is stored
+- **When**: on its own, once, on the 1st for the month just ended: the hourly tick from 16:00
+  to 23:00 UTC writes it once a sync has run since 1 am Central on the 1st, so the last day's
+  transactions are in (no sync yet means it waits for the next hour; the nightly retry on the
+  2nd does not wait). No setting and no mid-month regeneration; the Monthly Brief offers
+  finished months only. "Write summary" / "Run again" stays as a manual button (needs a key):
+  after a missed bank sync, sync, then Run again recomputes the figures and the note. With no key the report is stored
   as figures alone, so it and its card still appear. If the model call fails, nightly
   housekeeping retries on the 2nd and 3rd; the last retry keeps the figures alone. A stored
   month is never rewritten by the schedule.
-- **Dashboard card**: "Your October report is ready", from the 1st, linking to Reports →
-  Monthly. Shown until the report is opened or the card dismissed on that device
+- **Dashboard card**: "Your October Monthly Brief is ready", from the 1st, linking to the
+  Monthly Brief page (its own side-menu entry; the gear opens Settings → Monthly Brief, which
+  holds the household text, goals, notes and the weather ZIP). Shown until the report is opened or the card dismissed on that device
   (localStorage, by month). `alerts.monthlyReport` (Settings → Alerts, default on) switches it
   off. `GET /reports/monthly/ready` is one primary-key read.
 - **Storage**: `monthly_report`, one row per month (migration 0038); a figures-only report has model `none` and narrative `null`.

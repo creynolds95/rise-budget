@@ -128,7 +128,7 @@ export function MonthlyReportBody({
             onClick={controls.onWrite}
             className="min-h-11 w-full rounded-input bg-sage-600 type-body font-semibold text-surface disabled:opacity-60"
           >
-            {controls.writing ? 'Writing…' : report.narrative ? 'Rewrite summary' : 'Write summary'}
+            {controls.writing ? 'Writing…' : report.narrative ? 'Run again' : 'Write summary'}
           </button>
           {controls.failed && (
             <p role="alert" className="type-caption text-clay-text">

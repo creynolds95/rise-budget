@@ -33,6 +33,7 @@ import type { SavingsGoal, UserSettings } from '@rise/shared/schemas';
 import {
   allocationsBetween,
   getReportRow,
+  hadSyncRunSince,
   planDefaultOf,
   incomeByPeriod,
   investmentInflow,
@@ -86,6 +87,8 @@ export interface ReportOptions extends ContextOptions {
   /** The owner's own words about the household and its goals. */
   profile?: string;
   priorities?: string;
+  /** Only write once a sync has run since this time (ISO): the last day's transactions are in. */
+  syncedSince?: string;
 }
 
 const NO_OPTS: ReportOptions = { zip: '', lifeNotes: [] };
@@ -523,12 +526,16 @@ export async function runMonthlyReportCron(
   window: ReportWindow = 'first',
   fetcher: typeof fetch = fetch,
   opts: ReportOptions = NO_OPTS,
-): Promise<'skipped' | 'done' | 'failed'> {
+): Promise<'skipped' | 'waiting' | 'done' | 'failed'> {
   const day = now.getUTCDate();
   if (window === 'first' ? day !== 1 : day < 2 || day > 3) return 'skipped';
   const today = now.toISOString().slice(0, 10);
   const month = addPeriods(today.slice(0, 7), -1);
   if (await getReportRow(userId, db, month)) return 'skipped';
+  // The report reads whatever is stored, so wait for a sync that ran after the month ended: the
+  // next hourly tick tries again, and the nightly retry on the 2nd is the backstop.
+  if (opts.syncedSince && !(await hadSyncRunSince(userId, db, opts.syncedSince, '')))
+    return 'waiting';
   const data = await computeReportData(userId, db, month, today, goals, fetcher, opts);
   const r = apiKey ? await generateNarrative(apiKey, data, fetcher) : null;
   if (apiKey && !r && day < 3) return 'failed';

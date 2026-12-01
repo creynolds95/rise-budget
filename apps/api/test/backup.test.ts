@@ -349,7 +349,10 @@ CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; SELECT 2; END;
 describe('isMonthlyReportTick', () => {
   it('is true only at 16:00 UTC on the 1st', () => {
     expect(isMonthlyReportTick(new Date('2026-12-01T16:00:00Z'))).toBe(true);
+    expect(isMonthlyReportTick(new Date('2026-12-01T17:00:00Z'))).toBe(true);
+    expect(isMonthlyReportTick(new Date('2026-12-01T23:00:00Z'))).toBe(true);
     expect(isMonthlyReportTick(new Date('2026-12-01T16:01:00Z'))).toBe(false);
+    expect(isMonthlyReportTick(new Date('2026-12-02T00:00:00Z'))).toBe(false);
     expect(isMonthlyReportTick(new Date('2026-12-01T15:00:00Z'))).toBe(false);
     expect(isMonthlyReportTick(new Date('2026-12-02T16:00:00Z'))).toBe(false);
   });
