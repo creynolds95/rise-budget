@@ -31,7 +31,7 @@ function Finished({ month }: { month: string }) {
   // Looking at it is enough: the Dashboard card for this month goes away.
   useEffect(() => markReportSeen(month), [month]);
   const q = useMonthlyReport(month);
-  const write = useWriteMonthlySummary();
+  const write = useWriteMonthlySummary(month);
   const set = useSetMonthlyReport();
   const [view, setView] = useState<'year' | 'month'>('year');
   const me = useMe().data;

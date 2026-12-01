@@ -7,12 +7,8 @@ import { getReportRow, getUser } from '../db';
 import type { AppEnv } from '../env';
 import { localToday } from '../lib/dates';
 import { AppError } from '../lib/errors';
-import {
-  computeReportData,
-  contextOptions,
-  describeFailure,
-  generateAndStoreDetailed,
-} from '../lib/monthlyReport';
+import { briefJobId, briefJobState, ownsBriefJob } from '../lib/briefJob';
+import { computeReportData, contextOptions } from '../lib/monthlyReport';
 
 /**
  * The monthly report (SPEC §12.6). Reading never needs a key: with no stored narrative it
@@ -90,46 +86,47 @@ monthlyReport.get('/ready', async (c) => {
   });
 });
 
-/** Write (or rewrite) one month's narrative now. Needs the owner's key to be set. */
+/**
+ * Start writing (or rewriting) one month's narrative. Returns at once with a job id; the model
+ * runs in a Workflow (lib/briefJob.ts). Needs the owner's key to be set.
+ */
 monthlyReport.post('/generate', async (c) => {
   const body = Query.safeParse(await c.req.json().catch(() => null));
   if (!body.success) throw new AppError(400, 'BAD_REQUEST', 'month is required (YYYY-MM)');
-  const key = c.env.ANTHROPIC_API_KEY;
-  if (!key)
+  if (!c.env.ANTHROPIC_API_KEY)
     throw new AppError(
       409,
       'CONFLICT',
       'No Anthropic API key is set on this deployment (ANTHROPIC_API_KEY)',
     );
   const { month } = body.data;
-  const { userId, user, today, goals } = await load(c);
+  const { userId, today } = await load(c);
   if (!hasEnded(month, today))
     throw new AppError(
       409,
       'CONFLICT',
       'That month is not over yet. Its report arrives on the 1st.',
     );
-  const result = await generateAndStoreDetailed(
-    userId,
-    c.env.DB,
-    key,
-    month,
-    today,
-    goals,
-    fetch,
-    contextOptions(user.settings, {
-      eia: c.env.EIA_API_KEY,
-      fred: c.env.FRED_API_KEY,
-      bls: c.env.BLS_API_KEY,
-      census: c.env.CENSUS_API_KEY,
-    }),
-  );
-  if (!result.ok)
-    throw new AppError(
-      502,
-      'INTERNAL',
-      `The summary could not be written. ${describeFailure(result.failure)}`,
-      { reason: result.failure.code, status: result.failure.status },
-    );
-  return c.json({ ok: true as const });
+  if (!c.env.BRIEF)
+    throw new AppError(503, 'INTERNAL', 'The background writer is not set up on this deployment');
+  const id = briefJobId(userId, month);
+  await c.env.BRIEF.create({ id, params: { userId, month } });
+  return c.json({ jobId: id }, 202);
+});
+
+/** Where a started job is: writing, done, or failed (with the reason, never the key). */
+monthlyReport.get('/generate/:jobId', async (c) => {
+  const id = c.req.param('jobId');
+  if (!ownsBriefJob(c.get('userId'), id)) throw new AppError(404, 'NOT_FOUND', 'No such job');
+  if (!c.env.BRIEF) throw new AppError(404, 'NOT_FOUND', 'No such job');
+  const instance = await c.env.BRIEF.get(id).catch(() => null);
+  if (!instance) throw new AppError(404, 'NOT_FOUND', 'No such job');
+  const s = await instance.status();
+  const state = briefJobState(s.status);
+  return c.json({
+    state,
+    ...(state === 'failed'
+      ? { error: s.error?.message || 'The summary could not be written. Try again.' }
+      : {}),
+  });
 });

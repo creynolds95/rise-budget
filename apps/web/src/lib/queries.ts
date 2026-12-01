@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { LifeNote, MonthlyReport, ReportVotes } from '@rise/shared/report';
 import type { DevicesResponse } from '@rise/shared/schemas';
 import type {
@@ -286,12 +287,77 @@ export const useReportReady = () =>
     staleTime: SLOW,
   });
 
-export function useWriteMonthlySummary() {
+/** Where a background brief job is, as the server reports it. */
+export type BriefJobStatus = { state: 'writing' | 'done' } | { state: 'failed'; error: string };
+
+const jobKey = (month: string) => `rise.briefJob.${month}`;
+const readJob = (month: string): string | null => {
+  try {
+    return localStorage.getItem(jobKey(month));
+  } catch {
+    return null;
+  }
+};
+const saveJob = (month: string, id: string | null) => {
+  try {
+    if (id) localStorage.setItem(jobKey(month), id);
+    else localStorage.removeItem(jobKey(month));
+  } catch {
+    /* private mode: the job still runs, the app just cannot resume watching it */
+  }
+};
+
+/**
+ * "Run again" for a finished month: starts the background job (the request returns at once),
+ * then polls until the brief lands or the job fails. `isPending` covers the whole wait, and
+ * a job started before a reload or an app close is picked up again from where it was left.
+ * Same shape as a mutation, so the screens read it the same way.
+ */
+export function useWriteMonthlySummary(month: string) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (month: string) => api('POST', '/reports/monthly/generate', { month }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['reports', 'monthly'] }),
+  const [jobId, setJobId] = useState<string | null>(() => readJob(month));
+  const [error, setError] = useState<Error | null>(null);
+  // Another month on screen is another job.
+  useEffect(() => {
+    setJobId(readJob(month));
+    setError(null);
+  }, [month]);
+  const start = useMutation({
+    mutationFn: (m: string) =>
+      api<{ jobId: string }>('POST', '/reports/monthly/generate', { month: m }),
+    onMutate: () => setError(null),
+    onSuccess: ({ jobId: id }) => {
+      saveJob(month, id);
+      setJobId(id);
+    },
+    onError: (e) =>
+      setError(e instanceof Error ? e : new Error('The summary could not be written. Try again.')),
   });
+  const status = useQuery({
+    queryKey: ['reports', 'monthly', 'job', jobId],
+    queryFn: () => get<BriefJobStatus>(`/reports/monthly/generate/${jobId}`),
+    enabled: jobId !== null,
+    refetchInterval: (q) => (q.state.data && q.state.data.state !== 'writing' ? false : 4_000),
+    retry: false,
+    gcTime: 0,
+  });
+  const state = status.data?.state;
+  const finished = state === 'done' || state === 'failed' || status.isError;
+  useEffect(() => {
+    if (!jobId || !finished) return;
+    saveJob(month, null);
+    setJobId(null);
+    if (state === 'failed' && status.data?.state === 'failed')
+      setError(new Error(status.data.error));
+    else if (state === 'done') void qc.invalidateQueries({ queryKey: ['reports', 'monthly'] });
+    // An unknown job (expired) just stops the wait; the brief on screen is unchanged.
+  }, [jobId, finished, state, status.data, month, qc]);
+  return {
+    mutate: (m: string) => start.mutate(m),
+    isPending: start.isPending || jobId !== null,
+    isError: error !== null,
+    error,
+  };
 }
 
 export function useSetMonthlyReport() {

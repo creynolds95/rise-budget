@@ -1,3 +1,5 @@
+import type { BriefJobParams } from './lib/briefJob';
+
 export interface Env {
   DB: D1Database;
   /** R2 bucket for nightly backups (T46). Never served publicly. */
@@ -6,6 +8,8 @@ export interface Env {
   JWT_SECRET: string;
   /** base64 32-byte AES-GCM key encrypting TOTP secrets at rest. Worker Secret. */
   TOTP_KEY: string;
+  /** Workflow that writes the Monthly Brief in the background (lib/briefJob.ts). */
+  BRIEF?: Workflow<BriefJobParams>;
   RP_ID: string;
   RP_ORIGIN: string;
   RP_NAME: string;
