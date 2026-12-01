@@ -267,15 +267,24 @@ function Section({
   );
 }
 
-/** The month at a glance: what came in, what went out, what was set aside, net worth. */
+/** The month at a glance: income, spending (debt payments included, as on the Budget page),
+ * what was saved, net worth. The tiles are not meant to sum: retirement and the match come out
+ * before the paycheck. */
 function Tiles({ d }: { d: ReportData }) {
   const hasSplit = Object.values(d.split).some((v) => v !== 0);
-  const tiles: { label: string; cents: number; sign?: boolean }[] = [
+  const tiles: { label: string; cents: number; sign?: boolean; note?: string }[] = [
     { label: 'Income', cents: d.cash.incomeCents },
-    { label: 'Spending', cents: hasSplit ? d.split.spendingCents : d.cash.spentCents },
+    {
+      label: 'Spending',
+      cents: hasSplit ? d.split.spendingCents + d.split.debtPaymentCents : d.cash.spentCents,
+    },
   ];
   if (d.savings && d.savings.totalCents !== 0)
-    tiles.push({ label: 'Set aside', cents: d.savings.totalCents });
+    tiles.push({
+      label: 'Saved',
+      cents: d.savings.totalCents,
+      note: 'Includes retirement and employer match',
+    });
   if (d.netWorth.startCents !== 0 || d.netWorth.endCents !== 0)
     tiles.push({ label: 'Net worth', cents: d.netWorth.changeCents, sign: true });
   return (
@@ -286,6 +295,7 @@ function Tiles({ d }: { d: ReportData }) {
           <dd className="mt-0.5 font-serif text-xl font-bold">
             <MoneyText cents={t.cents} whole {...(t.sign ? { sign: 'always' as const } : {})} />
           </dd>
+          {t.note && <p className="mt-1 type-caption text-ink-muted">{t.note}</p>}
         </div>
       ))}
     </dl>
