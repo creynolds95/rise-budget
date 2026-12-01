@@ -179,6 +179,33 @@ describe('monthly report: the model call', () => {
     expect(await getReportRow(u.userId, env.DB, '2026-09')).toBeNull();
   });
 
+  it('keeps the answer that still has a top story over one the number check emptied', async () => {
+    const answers = [
+      { ...NARRATIVE, summary: 'Spending hit $999,999 this month.', movers: '' },
+      { ...NARRATIVE, summary: 'A steady month.', movers: 'Rents were up $123,456.' },
+    ];
+    let i = 0;
+    const { f } = fakeFetch({ model: () => modelReply(JSON.stringify(answers[i++])) });
+    const { u } = await seed();
+    const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null);
+    const r = await generateNarrative('k', data, f);
+    expect(i).toBe(2);
+    expect(r?.narrative.summary).toBe('A steady month.');
+    expect(r?.narrative.movers).toBe('');
+  });
+
+  it('clips an over-long answer at a sentence end', async () => {
+    const long = `${'A steady month. '.repeat(40)}`.trim();
+    const { f } = fakeFetch({
+      model: () => modelReply(JSON.stringify({ ...NARRATIVE, summary: long })),
+    });
+    const { u } = await seed();
+    const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null);
+    const r = await generateNarrative('k', data, f);
+    expect(r?.narrative.summary.length).toBeLessThanOrEqual(640);
+    expect(r?.narrative.summary.endsWith('.')).toBe(true);
+  });
+
   it('survives the network failing outright', async () => {
     const { u } = await seed();
     const boom = (async () => {
@@ -249,6 +276,49 @@ describe('monthly report: the monthly cron step', () => {
       await runMonthlyReportCron(second.u.userId, env.DB, 'k', [], at('2026-10-03'), 'retry', f),
     ).toBe('failed');
     expect((await getReportRow(second.u.userId, env.DB, '2026-09'))?.model).toBe('none');
+  });
+
+  it('flags drifted figures on night 3 without rewriting the report, once', async () => {
+    const { u, api } = await seed();
+    const { f } = fakeFetch();
+    const cron = (day: string, w: 'first' | 'retry') =>
+      runMonthlyReportCron(u.userId, env.DB, 'k', [], at(day), w, f);
+    expect(await cron('2026-10-01', 'first')).toBe('done');
+    const before = await getReportRow(u.userId, env.DB, '2026-09');
+    // Nothing moved: night 3 leaves the row alone.
+    await cron('2026-10-03', 'retry');
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toEqual(before);
+    // A late card purchase lands in September, but only $20: under the threshold, still nothing.
+    const cats = (await api('GET', '/categories')).json as { id: string; name: string }[];
+    const food = cats.find((c) => c.name === 'Groceries');
+    const accts = (await api('GET', '/accounts')).json as { id: string }[];
+    const late = (cents: number) =>
+      api('POST', '/transactions', {
+        accountId: accts[0]?.id,
+        postedAt: '2026-09-29',
+        amountCents: cents,
+        descriptor: 'LATE POST',
+        categoryId: food?.id,
+      });
+    await late(2_000);
+    await cron('2026-10-03', 'retry');
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toEqual(before);
+    // Another $60 takes it past $50 in all.
+    await late(6_000);
+    await cron('2026-10-02', 'retry'); // not the 3rd: no check
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toEqual(before);
+    await cron('2026-10-03', 'retry');
+    const after = await getReportRow(u.userId, env.DB, '2026-09');
+    const data = JSON.parse(after?.data_json ?? '{}');
+    expect(data.drift).toMatchObject({ spentCents: 8_000, incomeCents: 0 });
+    // Only the flag was added: the figures, words and time are as they were.
+    expect(data.cash).toEqual(JSON.parse(before?.data_json ?? '{}').cash);
+    expect(after?.narrative_json).toBe(before?.narrative_json);
+    expect(after?.generated_at).toBe(before?.generated_at);
+    expect(after?.input_tokens).toBe(before?.input_tokens);
+    // And the page can read it.
+    const r = await api('GET', '/reports/monthly?month=2026-09');
+    expect(r.json.report.data.drift.spentCents).toBe(8_000);
   });
 
   it('waits for a sync after the month ended, then writes', async () => {
@@ -441,8 +511,48 @@ describe('monthly report: weather, gas and notes from the owner', () => {
       return new Response('no', { status: 500 });
     }) as unknown as typeof fetch;
 
+  it('looks the ZIP up once when it is saved, and stores none when that fails', async () => {
+    const { api } = await seed();
+    const hits: string[] = [];
+    vi.stubGlobal('fetch', ctxFetch(hits));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const saved = await api('PATCH', '/me/settings', { monthlyReport: { zip: ZIP } });
+    expect(saved.json.monthlyReport.place).toEqual({
+      zip: ZIP,
+      lat: '10.5',
+      lon: '-20.5',
+      state: 'TX',
+    });
+    expect(hits.filter((h) => h.includes('zippopotam'))).toHaveLength(1);
+    // Saving something else leaves the place alone and makes no lookup.
+    hits.length = 0;
+    const other = await api('PATCH', '/me/settings', { monthlyReport: { profile: 'x' } });
+    expect(other.json.monthlyReport.place).toMatchObject({ zip: ZIP });
+    expect(hits).toHaveLength(0);
+    // A client cannot plant coordinates, and clearing the ZIP clears the place.
+    const forged = await api('PATCH', '/me/settings', {
+      monthlyReport: { zip: '54321', place: { zip: '54321', lat: '9', lon: '9', state: 'NY' } },
+    });
+    expect(forged.json.monthlyReport.place.lat).toBe('10.5');
+    const cleared = await api('PATCH', '/me/settings', { monthlyReport: { zip: '' } });
+    expect(cleared.json.monthlyReport.place).toBeNull();
+    // A dead lookup service saves the ZIP with no place; the report looks it up itself then.
+    vi.stubGlobal(
+      'fetch',
+      (async () => new Response('no', { status: 500 })) as unknown as typeof fetch,
+    );
+    const dead = await api('PATCH', '/me/settings', { monthlyReport: { zip: ZIP } });
+    expect(dead.json.monthlyReport).toMatchObject({ zip: ZIP, place: null });
+  });
+
   it('stores the ZIP and kept notes as settings, and rejects a bad ZIP', async () => {
     const { u, api } = await seed();
+    vi.stubGlobal('fetch', ctxFetch([]));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     expect((await api('PATCH', '/me/settings', { monthlyReport: { zip: 'abc' } })).status).toBe(
       400,
     );
@@ -506,6 +616,7 @@ describe('monthly report: weather, gas and notes from the owner', () => {
   });
 
   describe('outside data (FRED, BLS, Census)', () => {
+    const signals: (AbortSignal | undefined)[] = [];
     const fredRows = (vals: Record<string, string>) => ({
       observations: Object.entries(vals).map(([date, value]) => ({ date, value })),
     });
@@ -518,10 +629,11 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     });
     const outsideFetch = (
       hits: { url: string; body?: string }[],
-      opts: { blsDown?: boolean } = {},
+      opts: { blsDown?: boolean; cexDown?: boolean } = {},
     ) =>
-      (async (url: string, init?: { body?: string }) => {
+      (async (url: string, init?: { body?: string; signal?: AbortSignal }) => {
         hits.push({ url, ...(init?.body ? { body: init.body } : {}) });
+        if (!url.includes('zippopotam') || init) signals.push(init?.signal);
         if (url.includes('zippopotam'))
           return Response.json({
             places: [{ latitude: '10.5', longitude: '-20.5', 'state abbreviation': 'TX' }],
@@ -544,8 +656,21 @@ describe('monthly report: weather, gas and notes from the owner', () => {
             return Response.json(
               fredRows({ '2025-11-26': '6.8', '2026-11-19': '6.3', '2026-11-26': '6.23' }),
             );
-          if (id?.startsWith('CUUR'))
+          if (id?.startsWith('CUUR') || id === 'CPIAUCNS' || id === 'CPIENGNS')
             return Response.json(fredRows({ '2025-10-01': '200', '2026-10-01': '208' }));
+          // Consumer Expenditure Survey annual means; the 0609 group has no dining figure.
+          if (id?.startsWith('CXU')) {
+            if (opts.cexDown || (id.includes('FOODAWAY') && id.includes('0609')))
+              return new Response('no', { status: 404 });
+            const base = id.includes('TOTALEXP') ? 70_000 : 12_000;
+            const bump = Number(id.slice(-5, -1)) % 100;
+            return Response.json(
+              fredRows({
+                '2023-01-01': String(base - 500),
+                '2024-01-01': String(base + bump * 100),
+              }),
+            );
+          }
           return new Response('no', { status: 500 });
         }
         if (url.includes('census.gov')) {
@@ -567,9 +692,13 @@ describe('monthly report: weather, gas and notes from the owner', () => {
         }
         return new Response('no', { status: 500 });
       }) as unknown as typeof fetch;
-    const run = async (o: Partial<Parameters<typeof computeReportData>[6]>, f: typeof fetch) => {
-      const { u } = await seed();
-      return computeReportData(u.userId, env.DB, '2026-11', '2026-12-01', [], f, {
+    const run = async (
+      o: Partial<Parameters<typeof computeReportData>[6]>,
+      f: typeof fetch,
+      userId?: string,
+    ) => {
+      const id = userId ?? (await seed()).u.userId;
+      return computeReportData(id, env.DB, '2026-11', '2026-12-01', [], f, {
         zip: '12345',
         lifeNotes: [],
         ...o,
@@ -618,14 +747,99 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     });
 
     it('fails soft: dead sources leave outside empty and the report still computes', async () => {
+      // Seeded once and given room: two seedings plus two runs used to brush the 5 s limit.
+      const { u } = await seed();
+      const keys = { fredKey: 'f', blsKey: 'b', censusKey: 'c' };
       const down = (async () => new Response('no', { status: 500 })) as unknown as typeof fetch;
-      const d = await run({ fredKey: 'f', blsKey: 'b', censusKey: 'c' }, down);
+      const d = await run(keys, down, u.userId);
       expect(d.outside).toBeNull();
+      // Every source that was tried shows as missing, none as used.
+      expect(d.sources.length).toBeGreaterThan(0);
+      expect(
+        d.sources
+          .filter((s) => s.name.includes('FRED') || s.name.includes('Census'))
+          .every((s) => !s.ok),
+      ).toBe(true);
       const boom = (async () => {
         throw new Error('network');
       }) as unknown as typeof fetch;
-      expect((await run({ fredKey: 'f', blsKey: 'b', censusKey: 'c' }, boom)).outside).toBeNull();
+      expect((await run(keys, boom, u.userId)).outside).toBeNull();
+    }, 20_000);
+
+    it('asks FRED for its own all-items and energy ids, never the BLS ones', async () => {
+      const hits: { url: string; body?: string }[] = [];
+      const data = await run({ fredKey: 'f', blsKey: 'b' }, outsideFetch(hits, { blsDown: true }));
+      const ids = hits
+        .filter((h) => h.url.includes('stlouisfed.org'))
+        .map((h) => new URL(h.url).searchParams.get('series_id'));
+      expect(ids).toContain('CPIAUCNS');
+      expect(ids).toContain('CPIENGNS');
+      expect(ids).not.toContain('CUUR0000SA0');
+      expect(ids).not.toContain('CUUR0000SA0E');
+      expect(data.outside?.prices.map((p) => p.label)).toEqual(
+        expect.arrayContaining(['All consumer prices', 'Energy']),
+      );
     });
+
+    it('gives every outside call a deadline', async () => {
+      await run({ fredKey: 'f', blsKey: 'b', censusKey: 'c' }, outsideFetch([]));
+      expect(signals.length).toBeGreaterThan(5);
+      expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    });
+
+    it('adds Consumer Expenditure Survey peers: household types plus the nearest income band', async () => {
+      const hits: { url: string; body?: string }[] = [];
+      const data = await run({ fredKey: 'f' }, outsideFetch(hits));
+      const peers = data.outside?.peers ?? [];
+      // No child-related categories were seeded, so the no-children household types are used.
+      expect(peers.map((g) => g.name)).toEqual(
+        expect.arrayContaining(['Married couple households', 'Single person and other households']),
+      );
+      expect(peers.filter((g) => g.kind === 'income')).toHaveLength(1);
+      expect(peers[0]?.year).toBe(2024);
+      expect(peers[0]?.housingCents).toBeGreaterThan(0);
+      // Only series ids went out, and every peer series is a CXU one.
+      const cxu = hits
+        .filter((h) => h.url.includes('stlouisfed.org'))
+        .map((h) => new URL(h.url).searchParams.get('series_id'))
+        .filter((id) => id?.startsWith('CXU'));
+      expect(cxu).toContain('CXUHOUSINGLB0602M');
+      expect(cxu).toContain('CXUTOTALEXPLB0102M');
+      expect(data.sources.find((s) => s.name.includes('Consumer Expenditure'))).toMatchObject({
+        ok: true,
+        asOf: '2024-01-01',
+      });
+    });
+
+    it('leaves peers out, and says so, when the survey does not answer', async () => {
+      const data = await run({ fredKey: 'f' }, outsideFetch([], { cexDown: true }));
+      expect(data.outside?.peers ?? []).toEqual([]);
+      expect(data.sources.find((s) => s.name.includes('Consumer Expenditure'))).toMatchObject({
+        ok: false,
+        asOf: null,
+      });
+    });
+
+    it('uses the ZIP place saved earlier and does not look it up again', async () => {
+      const { u } = await seed();
+      const hits: { url: string; body?: string }[] = [];
+      const data = await run(
+        { place: { zip: '12345', lat: '1.5', lon: '2.5', state: 'TX' }, fredKey: 'f' },
+        outsideFetch(hits),
+        u.userId,
+      );
+      expect(hits.some((h) => h.url.includes('zippopotam'))).toBe(false);
+      expect(hits.some((h) => h.url.includes('latitude=1.5'))).toBe(true);
+      expect(data.sources.some((s) => s.name === 'ZIP lookup')).toBe(false);
+      // A place saved for another ZIP is stale: it is looked up again.
+      const other: { url: string; body?: string }[] = [];
+      await run(
+        { place: { zip: '99999', lat: '1', lon: '2', state: 'TX' } },
+        outsideFetch(other),
+        u.userId,
+      );
+      expect(other.some((h) => h.url.includes('zippopotam'))).toBe(true);
+    }, 20_000);
   });
 
   it("carries the owner's words and last month's summary into the data", async () => {

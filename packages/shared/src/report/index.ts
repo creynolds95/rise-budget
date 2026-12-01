@@ -12,7 +12,7 @@ import {
   ReportSplit,
 } from './plan';
 import { SAVINGS_BENCHMARK } from './benchmarks';
-import { ReportOutside, type OutsidePrice, type OutsideRate } from './outside';
+import { ReportOutside, ReportSource, type OutsidePrice, type OutsideRate } from './outside';
 import {
   REPORT_CONFIG,
   ReportGas,
@@ -150,6 +150,20 @@ export const ReportData = z.object({
   gas: ReportGas.nullable().default(null),
   /** National rates and prices (FRED) and the ZIP area's makeup (Census); null with no keys or answers. */
   outside: ReportOutside.nullable().default(null),
+  /** Which outside sources were tried and which answered, for the page's sources line. */
+  sources: z.array(ReportSource).default([]),
+  /**
+   * Set on the 3rd when late postings have moved the month's figures since this was written.
+   * The report itself is never rewritten by it: the owner chooses to run it again.
+   */
+  drift: z
+    .object({
+      checkedAt: z.string(),
+      spentCents: Cents,
+      incomeCents: Cents,
+    })
+    .nullable()
+    .default(null),
   /** Facts the owner confirmed about their life in earlier months. */
   lifeNotes: z.array(z.string()).default([]),
   /** The owner's own words about the household and its goals (Settings); empty when unset. */
@@ -179,6 +193,8 @@ export const ReportNarrative = z.object({
   savings: z.string().max(420),
   goals: z.string().max(300),
   whatsNew: z.string().max(260),
+  /** The exact name of the peer group (from outside.peerGroups) the comparisons used; empty when none. */
+  peerGroup: z.string().max(120).default(''),
   /** What next month brings that the calendar or the data supports; empty when nothing does. */
   lookAhead: z.string().max(260).default(''),
   /** A fact the owner may want kept for later months; empty when nothing unique showed up. */
@@ -452,6 +468,7 @@ Owner's words: household.profile and household.priorities are written by the own
 Household context: input.household says what this household carries (a mortgage, student loans, children, childcare) and shareOfIncome says how much of income each kind of cost claims. Read every section through it, as a thoughtful friend who knows the family would: a higher income means more dollars on dining out and groceries than a typical household without it being a change; childcare and loan payments squeeze what is left for entertainment, so low spending there is a trade-off rather than thrift; debt payments cut the room to save but also build net worth. Say how one line item bears on another, and name the peers a comparison should be against (households with children, a homeowner with student loans), not the all-household average, since benchmarks are not matched. Use only the household facts given: never assume a partner, number of earners, ages or anything else not in the input. Context sharpens a point; it is never a reason to write more or to judge.
 
 Outside data: input.outside, when present, holds national figures (consumer prices by category, nationally and for the owner's region, the 30-year mortgage rate, the U.S. saving rate, home prices in the owner's state) and zipAreaPeers (median income, share of households with children, median home value and rent for the owner's ZIP area). It trails the month by about a month: the first time you use any of it, say "latest available: <latestAvailable>" and quote its asOf label, never present it as this month's reading. Use it only to explain a line item, not to add one: pick, for each line you mention, the fairest comparison (the owner's own history first; then the matching price trend, such as groceries or dining out running up or down against a year ago; then zipAreaPeers when the household has children or a mortgage and the peers do too, saying plainly that area figures are medians for the ZIP area, not matched households). Skip a comparison that does not fit the household or does not change the story. Quote figures exactly as given and never compute a new one. If outside is absent, say nothing about outside data.
+Peers: outside.peerGroups lists average monthly spending for comparable households from the Consumer Expenditure Survey (household types, and the income band whose spending is closest to this household's). Choose the single fairest group for this household (children and the profile first, then income) and use only that one for any comparison, saying plainly which group it is and that these are survey averages, not matched households. Set peerGroup to that group's name copied exactly, or "" when none fits or you made no comparison with it. Never compare against a group that does not fit.
 Facts: you are given figures and context in the input, and nothing else. Every number, amount, date, season, holiday and cause you write must come from the input or be plain calendar knowledge about that month. Quote the formatted strings (fields ending Usd, Pct, or temperatures) exactly as given: never round, convert, add, subtract or invent a figure. If the input does not show why something moved, say what moved and do not guess why.
 Skip, don't pad: every field is a string you may leave empty (""). Leave a section empty when there is no real insight. An empty section beats a filler one.
 summary: the story of the month, two to four short sentences at the very top, written to the owner ("you", "your"), not about a "household" in the abstract. Open with a real win when there is one (loan balance down, a streak or best month in ownHistory, a goal reached). Then connect the pieces: how one line bears on another and on the profile, such as childcare and loan payments leaving less to save, or a higher income explaining larger food dollars. Lead with whatever is most notable: a one-off expense (see spikes), a notable change, a big savings or debt payoff month. Skip anything unremarkable; if nothing stands out, say so in one short sentence. Not a list of numbers.
@@ -489,6 +506,7 @@ export const REPORT_JSON_SCHEMA = {
     'goals',
     'whatsNew',
     'lookAhead',
+    'peerGroup',
     'lifeNote',
   ],
   properties: {
@@ -515,6 +533,7 @@ export const REPORT_JSON_SCHEMA = {
     goals: { type: 'string' },
     whatsNew: { type: 'string' },
     lookAhead: { type: 'string' },
+    peerGroup: { type: 'string' },
     lifeNote: { type: 'string' },
   },
 } as const;
@@ -574,6 +593,15 @@ export function outsideView(o: ReportOutside, fmt: (cents: number) => string) {
     consumerPrices: o.prices.map(price),
     regionalPrices: o.regionalPrices.map(price),
     homePrices: o.homePrices && price(o.homePrices),
+    peerGroups: o.peers.map((g) => ({
+      name: g.name,
+      survey: `${g.year} Consumer Expenditure Survey, average per household per month`,
+      total: g.totalCents === null ? null : fmt(g.totalCents),
+      housing: g.housingCents === null ? null : fmt(g.housingCents),
+      groceries: g.groceriesCents === null ? null : fmt(g.groceriesCents),
+      diningOut: g.diningOutCents === null ? null : fmt(g.diningOutCents),
+      transportation: g.transportationCents === null ? null : fmt(g.transportationCents),
+    })),
     zipAreaPeers: a && {
       survey: `${a.year} American Community Survey 5-year estimates for the owner's ZIP area`,
       medianHouseholdIncome: fmt(a.medianHouseholdIncomeCents),
@@ -766,6 +794,40 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
   return `Write the note for this month. Data (JSON):\n${JSON.stringify(body)}`;
 }
 
+/**
+ * Cut text to at most `n` characters at the end of a sentence, so a long answer loses its tail
+ * rather than ending mid-word. With no sentence end in reach it cuts at a word and adds "…".
+ */
+export function clipText(text: string, n: number): string {
+  if (text.length <= n) return text;
+  const head = text.slice(0, n);
+  const ends = [...head.matchAll(/[.!?]["')\]]?(?=\s|$)/g)];
+  const last = ends[ends.length - 1];
+  if (last && last.index !== undefined && last.index + last[0].length >= n * 0.4)
+    return head.slice(0, last.index + last[0].length);
+  const room = text.slice(0, n - 1);
+  const space = room.lastIndexOf(' ');
+  return `${(space > 0 ? room.slice(0, space) : room).replace(/[\s,;:.!?-]+$/, '')}…`;
+}
+
+/** The dollars a late posting must move spending or income by before the report says so. */
+export const DRIFT_THRESHOLD_CENTS = 5_000;
+
+/**
+ * Whether the month's figures now differ from the stored report's by more than the threshold,
+ * for the "figures changed" flag. Differences only: it never decides to rewrite anything.
+ */
+export function figuresDrift(
+  stored: Pick<ReportData['cash'], 'spentCents' | 'incomeCents'>,
+  fresh: Pick<ReportData['cash'], 'spentCents' | 'incomeCents'>,
+): { spentCents: number; incomeCents: number } | null {
+  const spent = fresh.spentCents - stored.spentCents;
+  const income = fresh.incomeCents - stored.incomeCents;
+  return Math.abs(spent) >= DRIFT_THRESHOLD_CENTS || Math.abs(income) >= DRIFT_THRESHOLD_CENTS
+    ? { spentCents: spent, incomeCents: income }
+    : null;
+}
+
 /** Validate and trim model output; null when it doesn't fit the schema. */
 export function parseNarrative(text: string): ReportNarrative | null {
   let json: unknown;
@@ -774,7 +836,7 @@ export function parseNarrative(text: string): ReportNarrative | null {
   } catch {
     return null;
   }
-  const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.slice(0, n) : s);
+  const clip = (s: unknown, n: number) => (typeof s === 'string' ? clipText(s, n) : s);
   if (json && typeof json === 'object') {
     const o = json as Record<string, unknown>;
     // Trim over-long strings rather than discard a whole report for a few extra characters.
@@ -790,6 +852,7 @@ export function parseNarrative(text: string): ReportNarrative | null {
       ['goals', 300],
       ['whatsNew', 260],
       ['lookAhead', 260],
+      ['peerGroup', 120],
       ['lifeNote', 160],
     ] as const)
       o[k] = clip(o[k], n);

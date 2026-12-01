@@ -284,6 +284,8 @@ export function groundNarrative(
     goals: text(n.goals),
     whatsNew: text(n.whatsNew),
     lookAhead: text(n.lookAhead),
+    // Only a name the model was actually shown counts as a peer group.
+    peerGroup: n.peerGroup && input.includes(JSON.stringify(n.peerGroup)) ? n.peerGroup : '',
     lifeNote: n.lifeNote && keep(n.lifeNote) ? n.lifeNote : '',
   };
   return { narrative: tidyNarrative(narrative), dropped };
