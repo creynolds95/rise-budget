@@ -175,12 +175,7 @@ function ComingUp({
               {i.name}
               <span className="ml-2 type-caption text-ink-faint">{shortDate(i.date)}</span>
             </span>
-            <MoneyText
-              cents={i.cents}
-              whole
-              tone={i.cents > 0 ? 'in' : 'over'}
-              sign="never"
-            />
+            <MoneyText cents={i.cents} whole tone={i.cents > 0 ? 'in' : 'over'} sign="never" />
           </div>
         ))}
       </Link>
