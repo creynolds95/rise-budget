@@ -178,8 +178,8 @@ function ComingUp({
             <MoneyText
               cents={i.cents}
               whole
-              tone={i.cents > 0 ? 'in' : 'ink'}
-              sign={i.cents > 0 ? 'always' : 'auto'}
+              tone={i.cents > 0 ? 'in' : 'over'}
+              sign="never"
             />
           </div>
         ))}
