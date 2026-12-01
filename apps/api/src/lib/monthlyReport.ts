@@ -93,11 +93,18 @@ export interface ReportOptions extends ContextOptions {
 
 const NO_OPTS: ReportOptions = { zip: '', lifeNotes: [] };
 
-/** The top of last month's written report, for the follow-through; empty when none. */
-async function lastMonthSaid(userId: UserId, db: D1Database, prev: string): Promise<string> {
+/**
+ * What last month's written report said at the top and the items it flagged, for the
+ * follow-through; empty when there is none (the follow-up line is then simply skipped).
+ */
+async function lastMonthSaid(
+  userId: UserId,
+  db: D1Database,
+  prev: string,
+): Promise<{ said: string; flags: string[] }> {
   const row = await getReportRow(userId, db, prev);
-  if (!row) return '';
-  return parseNarrative(row.narrative_json)?.summary ?? '';
+  const n = row && parseNarrative(row.narrative_json);
+  return { said: n ? n.summary : '', flags: n ? n.flags : [] };
 }
 
 export async function computeReportData(
@@ -340,6 +347,7 @@ export async function computeReportData(
     return { name: g.name, savedCents, targetCents, pct: p.pct, monthsToGo: p.monthsToGo };
   });
 
+  const last = await lastMonthSaid(userId, db, prev);
   return ReportData.parse({
     month,
     partial,
@@ -380,7 +388,8 @@ export async function computeReportData(
     lifeNotes: [...opts.lifeNotes],
     profile: opts.profile ?? '',
     priorities: opts.priorities ?? '',
-    lastMonthSaid: await lastMonthSaid(userId, db, prev),
+    lastMonthSaid: last.said,
+    lastMonthFlags: last.flags,
   });
 }
 
@@ -458,6 +467,8 @@ export async function generateNarrative(
     const r = await askModel(apiKey, prompt, fetcher);
     if (!r) break;
     const g = groundNarrative(r.narrative, prompt);
+    // Nothing was flagged last month, so there is nothing to follow up on.
+    if (data.lastMonthFlags.length === 0) g.narrative.followUp = '';
     if (!best || g.dropped < best.dropped)
       best = { ...r, narrative: g.narrative, dropped: g.dropped };
     if (g.dropped === 0) break;

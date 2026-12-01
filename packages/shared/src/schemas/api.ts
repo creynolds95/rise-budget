@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LifeNote } from '../report/context';
+import { LifeNote, ReportVotes } from '../report/context';
 import { Cents, Id, IsoDate, PeriodId } from './primitives';
 import {
   AccountKind,
@@ -101,6 +101,7 @@ export const PatchSettingsBody = z.object({
       lifeNotes: z.array(LifeNote).max(12).optional(),
       profile: z.string().max(400).optional(),
       priorities: z.string().max(300).optional(),
+      votes: ReportVotes.optional(),
     })
     .optional(),
   splash: SplashSettings.optional(),

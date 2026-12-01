@@ -1,4 +1,4 @@
-import type { LifeNote, MonthlyReport } from '@rise/shared/report';
+import type { LifeNote, MonthlyReport, ReportVotes } from '@rise/shared/report';
 import type { DevicesResponse } from '@rise/shared/schemas';
 import type {
   CashFlowReport,
@@ -302,6 +302,7 @@ export function useSetMonthlyReport() {
       lifeNotes?: LifeNote[];
       profile?: string;
       priorities?: string;
+      votes?: ReportVotes;
     }) => api('PATCH', '/me/settings', { monthlyReport: patch }),
     onSuccess: () =>
       Promise.all([

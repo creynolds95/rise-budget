@@ -1,7 +1,9 @@
 import { clientRoute } from '@rise/shared/activity';
+import { tallyVotes } from '@rise/shared/report';
 import { maskAccounts, redactText, sensitiveNames, type AccountIdentity } from '@rise/shared/sync';
 import {
   activityCounts,
+  getUser,
   dayKey,
   hourKey,
   listActivity,
@@ -102,17 +104,20 @@ export async function buildActivityReport(
     ),
   );
 
-  const [accts, runs, daily, counts, perfRows, slow, rolled, edits, diag] = await Promise.all([
-    listDiagAccounts(userId, db),
-    listSyncRuns(userId, db, 200),
-    syncEventDaily(userId, db, since),
-    activityCounts(userId, db, since),
-    listPerf(db, hourKey(perfSince)),
-    listSlowQueries(db, dayKey(new Date(since)), 10),
-    listLogDays(userId, db, dayKey(new Date(since))),
-    mode === 'detail' ? listActivity(userId, db, since, 400) : Promise.resolve([]),
-    buildDiagnostics(userId, db, { days: Math.min(days, DETAIL_MAX_DAYS), limit: 600, now }),
-  ]);
+  const [accts, runs, daily, counts, perfRows, slow, rolled, edits, diag, owner] =
+    await Promise.all([
+      listDiagAccounts(userId, db),
+      listSyncRuns(userId, db, 200),
+      syncEventDaily(userId, db, since),
+      activityCounts(userId, db, since),
+      listPerf(db, hourKey(perfSince)),
+      listSlowQueries(db, dayKey(new Date(since)), 10),
+      listLogDays(userId, db, dayKey(new Date(since))),
+      mode === 'detail' ? listActivity(userId, db, since, 400) : Promise.resolve([]),
+      buildDiagnostics(userId, db, { days: Math.min(days, DETAIL_MAX_DAYS), limit: 600, now }),
+      getUser(userId, db),
+    ]);
+  const votes = owner?.settings.monthlyReport.votes ?? {};
   const ids = accts.map(identity);
   const masks = maskAccounts(ids);
   const names = sensitiveNames(ids);
@@ -179,6 +184,9 @@ export async function buildActivityReport(
     generatedAt: now.toISOString(),
     windowDays: days,
     mode,
+    // Thumbs on the Monthly Brief's sections, for tuning its prompt: totals per section and
+    // the month-by-month votes (only the sections the owner rated).
+    briefFeedback: { bySection: tallyVotes(votes), byMonth: votes },
     notes: [
       'Times are UTC. Amounts are integer cents, money out positive.',
       'Accounts are acct-N / Bank A; notes, names and merchants are never logged (edits to them appear as "changed").',

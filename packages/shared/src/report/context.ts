@@ -284,6 +284,8 @@ export function groundNarrative(
     goals: text(n.goals),
     whatsNew: text(n.whatsNew),
     lookAhead: text(n.lookAhead),
+    flags: n.flags.filter(keep),
+    followUp: text(n.followUp),
     lifeNote: n.lifeNote && keep(n.lifeNote) ? n.lifeNote : '',
   };
   return { narrative: tidyNarrative(narrative), dropped };
@@ -305,4 +307,44 @@ export function tidyNarrative(n: ReportNarrative): ReportNarrative {
     })
     .slice(0, 2);
   return { ...n, chips };
+}
+
+/** The sections of the written brief the owner can rate, in page order. */
+export const REPORT_SECTIONS = [
+  'story',
+  'followUp',
+  'movers',
+  'budget',
+  'yoy',
+  'savings',
+  'netWorth',
+  'benchmarks',
+  'goals',
+  'lookAhead',
+] as const;
+export const ReportSection = z.enum(REPORT_SECTIONS);
+export type ReportSection = z.infer<typeof ReportSection>;
+
+/** One vote per section per month: month (YYYY-MM) -> section -> up or down. */
+export const ReportVotes = z.record(
+  z.string().regex(/^\d{4}-\d{2}$/),
+  z.partialRecord(ReportSection, z.enum(['up', 'down'])),
+);
+export type ReportVotes = z.infer<typeof ReportVotes>;
+
+/** Keep the newest `months` months of votes. */
+export function pruneVotes(votes: ReportVotes, months = 24): ReportVotes {
+  const keep = Object.keys(votes).sort().slice(-months);
+  return Object.fromEntries(keep.flatMap((m) => (votes[m] ? [[m, votes[m]]] : [])));
+}
+
+/** The last month of votes tallied per section, for prompt tuning. */
+export function tallyVotes(votes: ReportVotes): Record<string, { up: number; down: number }> {
+  const out: Record<string, { up: number; down: number }> = {};
+  for (const sections of Object.values(votes))
+    for (const [k, v] of Object.entries(sections)) {
+      const t = (out[k] ??= { up: 0, down: 0 });
+      t[v === 'up' ? 'up' : 'down']++;
+    }
+  return out;
 }

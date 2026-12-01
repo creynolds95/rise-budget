@@ -1,4 +1,5 @@
 import { User, UserSettings, type PatchSettingsBody } from '@rise/shared/schemas';
+import { pruneVotes } from '@rise/shared/report';
 import type { z } from 'zod';
 import { nowIso, type UserId } from './util';
 
@@ -67,6 +68,7 @@ export async function updateSettings(
     const keep = Object.fromEntries(
       Object.entries(patch.monthlyReport).filter(([, v]) => v !== undefined),
     );
+    if (patch.monthlyReport.votes) keep['votes'] = pruneVotes(patch.monthlyReport.votes);
     defined['monthlyReport'] = { ...user.settings.monthlyReport, ...keep };
   }
   const settings = UserSettings.parse({ ...user.settings, ...defined });

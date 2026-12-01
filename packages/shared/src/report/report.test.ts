@@ -222,6 +222,8 @@ describe('narrative', () => {
     goals: 'g',
     whatsNew: 'k',
     lookAhead: '',
+    flags: [],
+    followUp: '',
     lifeNote: '',
   };
   it('accepts a valid object and trims long strings', () => {
@@ -302,6 +304,7 @@ const data: ReportData = {
   profile: '',
   priorities: '',
   lastMonthSaid: '',
+  lastMonthFlags: [],
 };
 
 describe('prompt and fallback', () => {
@@ -398,6 +401,8 @@ describe('prompt and fallback', () => {
           goals: '',
           whatsNew: '',
           lookAhead: '',
+          flags: [],
+          followUp: '',
           lifeNote: '',
         }),
       );
