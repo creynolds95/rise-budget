@@ -176,7 +176,7 @@ export function BriefNewsletter({
             </button>
             {controls.failed && (
               <p role="alert" className="type-caption text-clay-text">
-                The summary could not be written. Try again.
+                {controls.error || 'The summary could not be written. Try again.'}
               </p>
             )}
           </div>

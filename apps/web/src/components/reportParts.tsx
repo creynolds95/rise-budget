@@ -9,6 +9,8 @@ export interface ReportControls {
   keySet: boolean;
   writing: boolean;
   failed: boolean;
+  /** The server's reason the last run failed, when it gave one. */
+  error?: string;
   onWrite: () => void;
   /** A fact from this report the owner can keep for later months; null when there is none. */
   lifeNote: { text: string; pending: boolean; onKeep: () => void; onDismiss: () => void } | null;

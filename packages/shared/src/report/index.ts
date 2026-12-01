@@ -943,11 +943,19 @@ export function firstSentence(summary: string, max = 140): string {
 }
 
 export function parseNarrative(text: string): ReportNarrative | null {
+  const r = parseNarrativeDetailed(text);
+  return 'narrative' in r ? r.narrative : null;
+}
+
+/** Like `parseNarrative`, but says why it failed: not JSON, or the first field that did not fit. */
+export function parseNarrativeDetailed(
+  text: string,
+): { narrative: ReportNarrative } | { error: string } {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return null;
+    return { error: 'the answer was not valid JSON' };
   }
   const clip = (s: unknown, n: number) => (typeof s === 'string' ? clipText(s, n) : s);
   if (json && typeof json === 'object') {
@@ -1019,7 +1027,11 @@ export function parseNarrative(text: string): ReportNarrative | null {
       });
   }
   const r = ReportNarrative.safeParse(json);
-  return r.success ? r.data : null;
+  if (r.success) return { narrative: r.data };
+  const i = r.error.issues[0];
+  return {
+    error: `the answer did not fit the schema at "${i?.path.join('.') ?? ''}" (${i?.message ?? 'invalid'})`,
+  };
 }
 
 /** An all-empty narrative: the starting point for tests and for a Brief with nothing written. */
