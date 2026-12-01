@@ -656,3 +656,30 @@ export type MonarchFeedOverlap = z.infer<typeof MonarchFeedOverlap>;
 
 /** The user's call on a detected series: it ended (stop watching it) or track it again. */
 export const PatchSeriesBody = z.object({ status: z.enum(['ended', 'active']) });
+
+/**
+ * A savings withdrawal assigned to the category it paid for. Assigning raised that category's
+ * plan for `periodId` by `amountCents`. `stale` is true when the withdrawal is no longer a
+ * savings withdrawal of at least that amount (recategorised, dropped, deleted): the plan raise
+ * is still in place until the owner removes the assignment.
+ */
+export const SavingsAssignment = z.object({
+  id: Id,
+  txnId: Id,
+  categoryId: Id,
+  periodId: PeriodId,
+  amountCents: z.int().positive(),
+  /** The withdrawal's posted date (YYYY-MM-DD); null if the transaction is gone. */
+  postedAt: z.string().nullable(),
+  createdAt: z.string(),
+  stale: z.boolean(),
+});
+export type SavingsAssignment = z.infer<typeof SavingsAssignment>;
+
+/** Assigns (or re-assigns) a savings withdrawal. Omit the amount for the whole withdrawal. */
+export const AssignSavingsBody = z.object({
+  txnId: Id,
+  categoryId: Id,
+  amountCents: z.int().positive().optional(),
+});
+export type AssignSavingsBody = z.infer<typeof AssignSavingsBody>;

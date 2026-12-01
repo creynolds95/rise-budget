@@ -44,6 +44,7 @@ const TABLES = [
   'invite',
   'sync_event',
   'balance_observation',
+  'savings_assignment',
 ];
 
 const INDEXES = [
@@ -82,6 +83,10 @@ const INDEXES = [
   'ix_balance_obs_time',
   // 0029
   'ux_push_subscription',
+  // 0040
+  'ux_savings_assignment_txn',
+  'ix_savings_assignment_period',
+  'ix_savings_assignment_category',
 ];
 
 describe('migration 0001', () => {

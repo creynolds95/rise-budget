@@ -34,6 +34,7 @@ const categories = buildCategories(
 );
 
 const data: MonthlyReport['data'] = {
+  savingsDraws: [],
   month: '2026-11',
   partial: false,
   prevMonth: '2026-10',

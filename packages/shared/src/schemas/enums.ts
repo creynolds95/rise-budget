@@ -78,6 +78,8 @@ export const AuditAction = z.enum([
   'period.closed',
   'period.recalculated',
   'category.deficit_forgiven',
+  'savings.assigned',
+  'savings.unassigned',
   'category.deleted_with_reassign',
   'rule.created',
   'rule.deleted',
