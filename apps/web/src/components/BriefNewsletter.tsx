@@ -105,7 +105,7 @@ export function BriefNewsletter({
           <section className="rounded-card bg-surface p-5 shadow-soft" data-testid="report-hits">
             <p className="type-label text-gold-text">Quick hits</p>
             <h2 className="mt-1 font-serif text-2xl font-bold leading-tight">
-              What else is brewing
+              The rest of the month
             </h2>
             <ul className="mt-3 space-y-3">
               {n.quickHits.map((h) => (
