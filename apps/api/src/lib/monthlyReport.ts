@@ -524,7 +524,7 @@ async function askModel(
       body: JSON.stringify({
         model: REPORT_MODEL,
         // Thinking tokens count against this, so leave room beyond the ~700-token answer.
-        max_tokens: 8_000,
+        max_tokens: 32_000,
         system: REPORT_SYSTEM,
         messages: [{ role: 'user', content: prompt }],
         output_config: {
