@@ -15,7 +15,7 @@ export function MonthlyBrief({
   controls?: ReportControls | undefined;
   voting?: ReportVoting | undefined;
 }) {
-  return isBriefNarrative(report.narrative) ? (
+  const body = isBriefNarrative(report.narrative) ? (
     <BriefNewsletter
       report={report}
       narrative={report.narrative}
@@ -25,4 +25,29 @@ export function MonthlyBrief({
   ) : (
     <MonthlyReportBody report={report} controls={controls} voting={voting} />
   );
+  const when = generatedLabel(report.generatedAt);
+  return (
+    <>
+      {body}
+      {when && (
+        <p className="mt-4 text-center type-caption text-ink-muted" data-testid="brief-generated">
+          Generated {when}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** "Dec 1, 9:42 AM" in the owner's timezone; empty when there is no run time. */
+export function generatedLabel(iso: string | null, timeZone = 'America/Chicago'): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(d);
 }

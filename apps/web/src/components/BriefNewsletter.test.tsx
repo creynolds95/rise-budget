@@ -136,6 +136,15 @@ const report = (n: MonthlyReport['narrative']): MonthlyReport => ({
 });
 
 describe('MonthlyBrief', () => {
+  it('shows when it was generated, in Central time, and nothing when unknown', () => {
+    const { rerender } = render(
+      <MonthlyBrief report={{ ...report(narrative), generatedAt: '2026-12-01T15:42:00.000Z' }} />,
+    );
+    expect(screen.getByTestId('brief-generated').textContent).toBe('Generated Dec 1, 9:42 AM');
+    rerender(<MonthlyBrief report={report(narrative)} />);
+    expect(screen.queryByTestId('brief-generated')).toBeNull();
+  });
+
   it('draws the newsletter: a tag over each headline, a lead, a labelled point, the closing question', () => {
     render(<MonthlyBrief report={report(narrative)} />);
     expect(screen.getByRole('heading', { name: 'A cold November' })).toBeTruthy();
