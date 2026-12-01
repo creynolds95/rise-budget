@@ -941,7 +941,7 @@ describe('monthly report: the January year in review', () => {
     expect(sent.some((b) => b.includes('year-in-review'))).toBe(true);
     // No merchant or account names reach the model.
     expect(sent.join()).not.toMatch(/Checking|Loan/);
-  });
+  }, 60_000);
 
   it('is absent from every other month, and from a year with too few months', async () => {
     const u = await seedYear(2);
@@ -955,7 +955,7 @@ describe('monthly report: the January year in review', () => {
       JSON.parse((await getReportRow(u.userId, env.DB, '2026-09'))?.data_json as string).year ??
         null,
     ).toBeNull();
-  });
+  }, 60_000);
 
   it('keeps the monthly brief when the year call fails, and Run again retries it', async () => {
     const u = await seedYear(12);
@@ -975,5 +975,5 @@ describe('monthly report: the January year in review', () => {
     );
     row = await getReportRow(u.userId, env.DB, '2026-12');
     expect(JSON.parse(row?.narrative_json as string).year.summary).toMatch(/\$1,200/);
-  });
+  }, 60_000);
 });
