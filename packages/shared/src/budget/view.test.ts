@@ -105,6 +105,37 @@ describe('buildPeriodView', () => {
       spentCents: 10_000,
       remainingCents: 20_000,
     });
-    expect(v.savings).toEqual({ plannedCents: 100_000, netMovedCents: -55_900 });
+    expect(v.savings).toEqual({
+      plannedCents: 100_000,
+      netMovedCents: -55_900,
+      withdrawnCents: 0,
+    });
+  });
+
+  it('money withdrawn from savings funds the month: it adds to the pool, not to income', () => {
+    const v = buildPeriodView({
+      periodId: '2026-11',
+      today: '2026-11-20',
+      expectedIncomeCents: 500_000,
+      savingsWithdrawnCents: 140_000,
+      categories: [
+        cat({ categoryId: 'home', plannedCents: 47_500, spentCents: 187_500 }),
+        cat({ categoryId: 'sav', isSavings: true, plannedCents: 100_000, spentCents: -55_900 }),
+      ],
+    });
+    expect(v.poolCents).toBe(500_000 - 47_500 - 100_000 + 140_000);
+    expect(v.expectedIncomeCents).toBe(500_000);
+    expect(v.savings.withdrawnCents).toBe(140_000);
+  });
+
+  it('ignores a withdrawal figure when no category is savings', () => {
+    const v = buildPeriodView({
+      periodId: '2026-11',
+      today: '2026-11-20',
+      expectedIncomeCents: 100_000,
+      savingsWithdrawnCents: 5_000,
+      categories: [cat({ categoryId: 'eat', plannedCents: 30_000 })],
+    });
+    expect(v.poolCents).toBe(70_000);
   });
 });

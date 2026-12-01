@@ -163,3 +163,27 @@ describe('savings commitment', () => {
     expect(nov.savings.netMovedCents).toBe(0);
   });
 });
+
+describe('savings withdrawal funds the month', () => {
+  it('gross withdrawals add to Left to budget, never to income', async () => {
+    const u = await signedInUser();
+    const api = (m: string, path: string, body?: unknown) =>
+      call(m, path, { access: u.access, body });
+    const g = (await api('POST', '/category-groups', { name: 'Everyday', kind: 'expense' })).json;
+    const sav = (
+      await api('POST', '/categories', { groupId: g.id, name: 'Savings', isSavings: true })
+    ).json;
+    await api('PATCH', '/periods/2026-11', { expectedIncomeCents: 500_000 });
+    await api('PATCH', `/allocations/2026-11:${sav.id}`, { plannedCents: 100_000 });
+    await spend(u.userId, sav.id, 84_100, '2026-11-02');
+    await spend(u.userId, sav.id, -140_000, '2026-11-12');
+    const nov = (await api('GET', '/periods/2026-11')).json;
+    expect(nov.savings).toEqual({
+      plannedCents: 100_000,
+      netMovedCents: -55_900,
+      withdrawnCents: 140_000,
+    });
+    expect(nov.poolCents).toBe(500_000 - 100_000 + 140_000);
+    expect(nov.actualIncomeCents).toBe(0);
+  });
+});

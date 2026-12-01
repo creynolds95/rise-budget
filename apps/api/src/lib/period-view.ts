@@ -13,6 +13,7 @@ import {
   listCategories,
   listGroups,
   planDefaultOf,
+  savingsWithdrawnCents,
   spentByCategory,
 } from '../db';
 import type { Env } from '../env';
@@ -58,7 +59,11 @@ export async function loadPeriodView(
     ),
     spentCents: spent.get(c.id) ?? 0,
   }));
+  const withdrawn = categories.some((c) => c.isSavings && c.budgeted)
+    ? await savingsWithdrawnCents(userId, db, periodId)
+    : 0;
   const view = buildPeriodView({
+    savingsWithdrawnCents: withdrawn,
     periodId,
     today: localToday(user?.timezone ?? 'America/Chicago'),
     expectedIncomeCents: p.expectedIncomeCents,

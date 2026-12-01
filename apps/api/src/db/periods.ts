@@ -229,6 +229,29 @@ export async function spentByCategory(
   return new Map(results.map((r) => [r.category_id, r.spent]));
 }
 
+/**
+ * Gross money taken out of savings categories in a period (positive cents): the negative splits
+ * only, same filters as `spentByCategory`. It funds the month on the Budget page.
+ */
+export async function savingsWithdrawnCents(
+  userId: UserId,
+  db: D1Database,
+  periodId: string,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COALESCE(-SUM(s.amount_cents), 0) AS withdrawn
+       FROM split s
+       JOIN txn t ON t.id = s.txn_id AND t.user_id = s.user_id
+       JOIN category c ON c.id = s.category_id AND c.user_id = s.user_id
+       WHERE s.user_id = ?1 AND s.period_id = ?2 AND c.budgeted = 1 AND c.is_savings = 1
+         AND s.amount_cents < 0 AND t.review_state != 'dropped'`,
+    )
+    .bind(userId, periodId)
+    .first<{ withdrawn: number }>();
+  return row?.withdrawn ?? 0;
+}
+
 // ── live rollover inputs ──────────────────────────────────────────────────────
 
 /** Every allocation in an inclusive range of months. */

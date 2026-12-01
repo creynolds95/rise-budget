@@ -122,6 +122,7 @@ export function Budget() {
           {savingsRows.length > 0 && (
             <SavingsTile
               rows={savingsRows}
+              withdrawnCents={p.savings.withdrawnCents}
               onEdit={(row) => {
                 const category = byId.get(row.categoryId);
                 if (category) plan.open(category, row, p.poolCents);
@@ -344,9 +345,11 @@ export function SummaryCard({
  */
 function SavingsTile({
   rows,
+  withdrawnCents,
   onEdit,
 }: {
   rows: ViewCategory[];
+  withdrawnCents: number;
   onEdit: (row: ViewCategory) => void;
 }) {
   const planned = rows.reduce((n, r) => n + r.plannedCents, 0);
@@ -379,6 +382,12 @@ function SavingsTile({
           </>
         )}
       </div>
+      {withdrawnCents > 0 && (
+        <p className="mt-1 type-caption text-ink-muted">
+          Withdrew <MoneyText cents={withdrawnCents} whole tone="muted" />. It adds to Left to
+          budget.
+        </p>
+      )}
       {planned > 0 && (
         <div className="mt-2">
           <FillBar filledCents={Math.max(0, net)} targetCents={planned} tick={null} over={false} />
