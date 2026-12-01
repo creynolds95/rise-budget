@@ -10,6 +10,7 @@ import { nextPayday, surplusTone } from '../lib/surplus';
 import { SummaryCard } from './Budget';
 import { SpendingSection, WhereItWent } from '../components/SpendingSection';
 import { HealthNotes } from '../components/HealthNotes';
+import { BriefNotesNote } from '../components/BriefNotesNote';
 import { ReportReadyNote } from '../components/ReportReadyNote';
 import { quietInstitutions, StaleNotes } from '../components/StaleNotes';
 import { MissedRow, useMissed } from '../components/MissedCharges';
@@ -344,6 +345,7 @@ export function Dashboard() {
   const notes = (
     <>
       <ReportReadyNote />
+      <BriefNotesNote />
       <HealthNotes
         sync={syncStatus.data}
         backups={backups.data}

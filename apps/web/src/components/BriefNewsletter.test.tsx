@@ -4,11 +4,21 @@ import {
   topMovers,
   type MonthlyReport,
 } from '@rise/shared/report';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render as baseRender, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MonthlyBrief } from './MonthlyBrief';
 
 afterEach(cleanup);
+
+/** The Brief links into Settings, so it renders inside a router. */
+function render(ui: React.ReactElement) {
+  const r = baseRender(<MemoryRouter>{ui}</MemoryRouter>);
+  return {
+    ...r,
+    rerender: (next: React.ReactElement) => r.rerender(<MemoryRouter>{next}</MemoryRouter>),
+  };
+}
 
 // Every name and figure below is invented.
 const categories = buildCategories(
@@ -122,7 +132,6 @@ const narrative = {
   prices: block('Groceries crept, gas slid', 'Food at home is up 2.4%.'),
   quickHits: [{ lead: 'Loans on track', text: 'Nothing to add.' }],
   calendar: [{ when: 'Dec 25', text: 'Christmas Day.' }],
-  question: 'What would you trim first?',
   followUp: 'Dining out held at $540.',
   peerGroup: 'Couple, one child under 6',
 };
@@ -145,16 +154,14 @@ describe('MonthlyBrief', () => {
     expect(screen.queryByTestId('brief-generated')).toBeNull();
   });
 
-  it('draws the newsletter: a tag over each headline, a lead, a labelled point, the closing question', () => {
+  it('draws the newsletter: a tag over each headline, a lead, a labelled point', () => {
     render(<MonthlyBrief report={report(narrative)} />);
     expect(screen.getByRole('heading', { name: 'A cold November' })).toBeTruthy();
     expect(screen.getByText('The story')).toBeTruthy();
     expect(screen.getAllByText("What's the point?").length).toBe(5);
     expect(screen.getByText('Loans on track.')).toBeTruthy();
     expect(screen.getByText('Dec 25')).toBeTruthy();
-    expect(screen.getByTestId('report-question').textContent).toContain(
-      'What would you trim first?',
-    );
+    expect(screen.queryByText('Question for you')).toBeNull();
     expect(screen.getByTestId('report-since').textContent).toContain('Dining out held at');
     fireEvent.click(screen.getByRole('button', { name: 'How this brief was made' }));
     expect(screen.getByTestId('report-sources').textContent).toContain('BLS CPI');

@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { b64urlEncode } from '../src/lib/crypto';
-import { notifyBriefReady, runPush } from '../src/lib/push';
+import { notifyBriefNotes, notifyBriefReady, runPush } from '../src/lib/push';
 import { refreshRecurring } from '../src/lib/recurring';
-import { saveReportRow } from '../src/db';
+import { getUser, saveReportRow } from '../src/db';
 import { call, signedInUser } from './helpers/http';
 
 /** A made-up device: a real P-256 key so the payload can be encrypted to it. */
@@ -351,5 +351,46 @@ describe('Monthly Brief ready push', () => {
     const s = await setup();
     await store(s.userId, story);
     expect(await notifyBriefReady(s.userId, env.DB, '2026-09', NOW)).toBe(0);
+  });
+});
+
+describe('last-day brief notes nudge', () => {
+  // 18:00 Central on the last day of the month; the test user's zone is America/Chicago.
+  const EVENING = new Date('2026-12-31T00:00:00Z'); // 6 pm on Dec 30: not the last day
+  const LAST_EVENING = new Date('2026-12-31T23:00:00Z'); // 5 pm Dec 31
+  const LAST_NOON = new Date('2026-12-31T18:00:00Z'); // noon Dec 31
+
+  async function subscribed() {
+    const s = await setup();
+    await s.api('POST', '/push/subscriptions', await device());
+    return s;
+  }
+  const nudge = async (userId: string, at: Date) => {
+    const user = await getUser(userId as never, env.DB);
+    if (!user) throw new Error('no user');
+    return notifyBriefNotes(userId as never, env.DB, user, at);
+  };
+
+  it('asks once, in the evening of the last day', async () => {
+    const s = await subscribed();
+    const service = pushService();
+    expect(await nudge(s.userId, EVENING)).toBe(0);
+    expect(await nudge(s.userId, LAST_NOON)).toBe(0);
+    expect(await nudge(s.userId, LAST_EVENING)).toBe(1);
+    expect(await nudge(s.userId, LAST_EVENING)).toBe(0);
+    expect(service).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet once a kept note covers the month, or the switch is off', async () => {
+    const s = await subscribed();
+    const service = pushService();
+    await s.api('PATCH', '/me/settings', {
+      monthlyReport: { lifeNotes: [{ month: '2026-12', text: 'Vet bill', status: 'kept' }] },
+    });
+    expect(await nudge(s.userId, LAST_EVENING)).toBe(0);
+    await s.api('PATCH', '/me/settings', { monthlyReport: { lifeNotes: [] } });
+    await s.api('PATCH', '/me/settings', { push: { monthlyReport: false } });
+    expect(await nudge(s.userId, LAST_EVENING)).toBe(0);
+    expect(service).not.toHaveBeenCalled();
   });
 });

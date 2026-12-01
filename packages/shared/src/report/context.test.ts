@@ -243,7 +243,7 @@ describe('grounding the newsletter blocks', () => {
     );
     expect(g.narrative.saving).toEqual({ title: '', lead: '', points: [], aside: '' });
   });
-  it('checks quick hits, calendar items and the question', () => {
+  it('checks quick hits, calendar items', () => {
     const g = groundNarrative(
       {
         ...blankNarrative(),
@@ -255,12 +255,10 @@ describe('grounding the newsletter blocks', () => {
           { when: 'Dec 15', text: 'Check in.' },
           { when: 'Dec 20', text: 'Pay $4,444.' },
         ],
-        question: 'Is $3,333 right?',
       },
       input,
     );
     expect(g.narrative.quickHits.map((h) => h.lead)).toEqual(['Spend steady']);
     expect(g.narrative.calendar.map((c) => c.when)).toEqual(['Dec 15']);
-    expect(g.narrative.question).toBe('');
   });
 });

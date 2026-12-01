@@ -218,7 +218,6 @@ describe('monthly report: the model call', () => {
       prices: { title: '', lead: '', points: [], aside: '' },
       quickHits: [{ lead: 'Loans on track', text: 'Nothing to add.' }],
       calendar: [{ when: 'Oct 12', text: 'Columbus Day.' }],
-      question: 'What would you like more of next month?',
       flags: [],
       followUp: '',
       peerGroup: '',
@@ -235,7 +234,6 @@ describe('monthly report: the model call', () => {
     expect(n?.saving.lead).toBe('');
     expect(n?.quickHits).toHaveLength(1);
     expect(n?.calendar[0]?.when).toBe('Oct 12');
-    expect(n?.question).toBe('What would you like more of next month?');
     // The number check dropped something, so it asked again.
     expect(sent).toHaveLength(2);
     const body = JSON.parse(sent[0] as string);
