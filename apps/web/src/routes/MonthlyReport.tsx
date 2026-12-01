@@ -32,7 +32,7 @@ function Finished({ month }: { month: string }) {
   const write = useWriteMonthlySummary();
   const set = useSetMonthlyReport();
   if (!q.data) return <Skeleton className="mt-4 h-64 w-full" />;
-  const { report, keySet, zip, lifeNotes } = q.data;
+  const { report, keySet, lifeNotes } = q.data;
   const proposed = report.narrative?.lifeNote ?? '';
   // A note is offered once per month: kept or dismissed, it is not offered again.
   const decide = (status: 'kept' | 'dismissed') =>
@@ -52,9 +52,6 @@ function Finished({ month }: { month: string }) {
               writing: write.isPending,
               failed: write.isError,
               onWrite: () => write.mutate(month),
-              zip,
-              zipPending: set.isPending,
-              onZip: (z) => set.mutate({ zip: z }),
               lifeNote:
                 proposed && !lifeNotes.some((n) => n.month === month)
                   ? {

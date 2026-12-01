@@ -33,6 +33,7 @@ import type { SavingsGoal, UserSettings } from '@rise/shared/schemas';
 import {
   allocationsBetween,
   getReportRow,
+  hadSyncRunSince,
   planDefaultOf,
   incomeByPeriod,
   investmentInflow,
@@ -83,9 +84,21 @@ export interface ReportOptions extends ContextOptions {
   retirement?: readonly { accountId: string; monthlyCents: number }[];
   /** Loan accounts by the plan's group, for the payoff rows. */
   loanGroups?: readonly { accountId: string; group: 'student' | 'mortgage' }[];
+  /** The owner's own words about the household and its goals. */
+  profile?: string;
+  priorities?: string;
+  /** Only write once a sync has run since this time (ISO): the last day's transactions are in. */
+  syncedSince?: string;
 }
 
 const NO_OPTS: ReportOptions = { zip: '', lifeNotes: [] };
+
+/** The top of last month's written report, for the follow-through; empty when none. */
+async function lastMonthSaid(userId: UserId, db: D1Database, prev: string): Promise<string> {
+  const row = await getReportRow(userId, db, prev);
+  if (!row) return '';
+  return parseNarrative(row.narrative_json)?.summary ?? '';
+}
 
 export async function computeReportData(
   userId: UserId,
@@ -364,6 +377,9 @@ export async function computeReportData(
     weather: ext?.weather ?? null,
     gas: ext?.gas ?? null,
     lifeNotes: [...opts.lifeNotes],
+    profile: opts.profile ?? '',
+    priorities: opts.priorities ?? '',
+    lastMonthSaid: await lastMonthSaid(userId, db, prev),
   });
 }
 
@@ -510,12 +526,16 @@ export async function runMonthlyReportCron(
   window: ReportWindow = 'first',
   fetcher: typeof fetch = fetch,
   opts: ReportOptions = NO_OPTS,
-): Promise<'skipped' | 'done' | 'failed'> {
+): Promise<'skipped' | 'waiting' | 'done' | 'failed'> {
   const day = now.getUTCDate();
   if (window === 'first' ? day !== 1 : day < 2 || day > 3) return 'skipped';
   const today = now.toISOString().slice(0, 10);
   const month = addPeriods(today.slice(0, 7), -1);
   if (await getReportRow(userId, db, month)) return 'skipped';
+  // The report reads whatever is stored, so wait for a sync that ran after the month ended: the
+  // next hourly tick tries again, and the nightly retry on the 2nd is the backstop.
+  if (opts.syncedSince && !(await hadSyncRunSince(userId, db, opts.syncedSince, '')))
+    return 'waiting';
   const data = await computeReportData(userId, db, month, today, goals, fetcher, opts);
   const r = apiKey ? await generateNarrative(apiKey, data, fetcher) : null;
   if (apiKey && !r && day < 3) return 'failed';
@@ -540,6 +560,8 @@ export function contextOptions(
         ...settings.follow.rules.map((r) => r.accountId),
       ]),
     ],
+    profile: settings.monthlyReport.profile,
+    priorities: settings.monthlyReport.priorities,
     retirement: settings.retirement?.contributions ?? [],
     loanGroups: (settings.debt?.loans ?? []).map((l) => ({
       accountId: l.accountId,

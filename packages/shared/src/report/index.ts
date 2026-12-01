@@ -2,7 +2,16 @@ import { z } from 'zod';
 import { mulDiv } from '../budget/money';
 import { BENCHMARKS, BENCHMARK_GROUPS, BENCHMARK_LABEL, benchmarkGroupOf } from './benchmarks';
 import type { BenchmarkGroup } from './benchmarks';
-import { ReportBudget, ReportProgress, ReportSavings, ReportSplit } from './plan';
+import {
+  budgetPicture,
+  householdFacts,
+  ownHistory,
+  ReportBudget,
+  ReportProgress,
+  ReportSavings,
+  ReportSplit,
+} from './plan';
+import { SAVINGS_BENCHMARK } from './benchmarks';
 import {
   REPORT_CONFIG,
   ReportGas,
@@ -139,6 +148,11 @@ export const ReportData = z.object({
   gas: ReportGas.nullable().default(null),
   /** Facts the owner confirmed about their life in earlier months. */
   lifeNotes: z.array(z.string()).default([]),
+  /** The owner's own words about the household and its goals (Settings); empty when unset. */
+  profile: z.string().default(''),
+  priorities: z.string().default(''),
+  /** What last month's report said at the top, so this one can say how it turned out. */
+  lastMonthSaid: z.string().default(''),
 });
 export type ReportData = z.infer<typeof ReportData>;
 
@@ -148,7 +162,7 @@ export type ReportData = z.infer<typeof ReportData>;
  */
 export const ReportNarrative = z.object({
   /** One to three short sentences at the very top: what is worth knowing about the month. */
-  summary: z.string().max(360),
+  summary: z.string().max(640),
   chips: z
     .array(z.object({ text: z.string().max(48), tone: z.enum(['good', 'note', 'watch']) }))
     .max(2),
@@ -158,9 +172,11 @@ export const ReportNarrative = z.object({
   yoy: z.string().max(300),
   benchmarks: z.string().max(300),
   netWorth: z.string().max(300),
-  savings: z.string().max(300),
+  savings: z.string().max(420),
   goals: z.string().max(300),
   whatsNew: z.string().max(260),
+  /** What next month brings that the calendar or the data supports; empty when nothing does. */
+  lookAhead: z.string().max(260).default(''),
   /** A fact the owner may want kept for later months; empty when nothing unique showed up. */
   lifeNote: z.string().max(160),
 });
@@ -404,14 +420,36 @@ export function formatUsd(cents: number): string {
 
 // ── the model call ──────────────────────────────────────────────────────────
 
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+/** The name of the month `offset` months after a YYYY-MM period. */
+function monthNameOf(period: string, offset: number): string {
+  const m = Number(period.slice(5, 7)) - 1 + offset;
+  return MONTHS[((m % 12) + 12) % 12] as string;
+}
+
 export const REPORT_MODEL = 'claude-haiku-5-5';
 
 export const REPORT_SYSTEM = `You write a short monthly note about one household's budget, in the voice of a morning newsletter: conversational, informative, a little light. It exists to explain what changed this month and whether spending is ahead or behind, not to alarm or advise. It is not going to change anyone's life.
 
+Owner's words: household.profile and household.priorities are written by the owner: treat them as true and current, and use them to decide what matters (priorities are general household goals: weigh the month against them). Own history: ownHistory lists streaks and extremes against the household's own recent months, the fairest comparison there is; prefer it to national averages. Follow-through: lastMonthSaid is what last month's report said; when this month's figures show how something it raised turned out, say so in one clause, otherwise ignore it. lookAhead: one sentence on next month (nextMonth) from calendar knowledge and the data, such as a holiday, an annual bill, school or daycare terms; empty when nothing is supported.
+Household context: input.household says what this household carries (a mortgage, student loans, children, childcare) and shareOfIncome says how much of income each kind of cost claims. Read every section through it, as a thoughtful friend who knows the family would: a higher income means more dollars on dining out and groceries than a typical household without it being a change; childcare and loan payments squeeze what is left for entertainment, so low spending there is a trade-off rather than thrift; debt payments cut the room to save but also build net worth. Say how one line item bears on another, and name the peers a comparison should be against (households with children, a homeowner with student loans), not the all-household average, since benchmarks are not matched. Use only the household facts given: never assume a partner, number of earners, ages or anything else not in the input. Context sharpens a point; it is never a reason to write more or to judge.
 Facts: you are given figures and context in the input, and nothing else. Every number, amount, date, season, holiday and cause you write must come from the input or be plain calendar knowledge about that month. Quote the formatted strings (fields ending Usd, Pct, or temperatures) exactly as given: never round, convert, add, subtract or invent a figure. If the input does not show why something moved, say what moved and do not guess why.
 Skip, don't pad: every field is a string you may leave empty (""). Leave a section empty when there is no real insight. An empty section beats a filler one.
-summary: one to three short sentences at the very top, the things worth knowing: a one-off expense that changes the picture (see spikes), a notable increase or decrease, a big savings rate or debt payoff month. Those are a baseline, not a limit: lead with whatever is most notable this month. Skip anything unremarkable; if nothing stands out, say so in one short sentence. Not a list of numbers.
-Never repeat what a tile already shows, or the summary. The page already shows income, spending, debt payments, savings, the savings rate, net worth and its change, goal progress and the bars. Text must add what they do not: why, a trend, a comparison, whether it is ahead or behind. If you have nothing to add to a section, leave it empty.
+summary: the story of the month, two to four short sentences at the very top, written to the owner ("you", "your"), not about a "household" in the abstract. Open with a real win when there is one (loan balance down, a streak or best month in ownHistory, a goal reached). Then connect the pieces: how one line bears on another and on the profile, such as childcare and loan payments leaving less to save, or a higher income explaining larger food dollars. Lead with whatever is most notable: a one-off expense (see spikes), a notable change, a big savings or debt payoff month. Skip anything unremarkable; if nothing stands out, say so in one short sentence. Not a list of numbers.
+Each section adds only what the story does not already say. Never repeat what a tile already shows, or the summary. The page already shows income, spending, debt payments, savings, the savings rate, net worth and its change, goal progress and the bars. Text must add what they do not: why, a trend, a comparison, whether it is ahead or behind. If you have nothing to add to a section, leave it empty.
 Length: one or two sentences per section. Chips: at most 2, only for something the summary does not already say.
 No lists of percentages. Use a percent only when it makes a point a dollar figure can't, and never two in a row.
 Never remark that the biggest fixed costs (mortgage, rent, loans, insurance) are the biggest, or that they stayed the same. A change in one of them is news.
@@ -422,10 +460,10 @@ yoy: only the notable differences against the same month last year (new, gone, o
 seasonal: holidays, school terms, annual bills or seasons that fit this month's dates and the categories. Only when the data supports it.
 benchmarks: only categories listed in benchmarks.rows, which already are the unusual ones. Neutral, never a verdict. One sentence, no percent pairs.
 netWorth: the bridge splits the change by kind of account: investments (contributions, market), loans paid, savings accounts, cash (checking and cards: income less everything that left), home and other assets. Explain the biggest piece in words and say whether the trend over recent months is up or down. Do not restate the totals. When contributionsTracked is false, deposits into investments are not recorded separately, so say the market figure includes any deposits. Use index returns only when present.
-savings: the savings rate, its recent average, loan principal paid and retirement contributions. Say whether the rate is above or below its recent average and what moved it. When basis is "categories" or retirementEstimated is true, say it is approximate. Never restate the plain totals.
+savings: the savings rate, its recent average, loan principal paid and retirement contributions. Say whether the rate is above or below its recent average and what moved it. Then one or two short sentences of context from savings.context: where the rate sits against the goal (goalPct) and the US average (usAveragePct, with usAverageAsOf), quoting those strings exactly, and read it against the household profile, saying whether the rate looks strong or stretched given what the fixed costs leave. Use only shares that are present. Warm and plain, never a verdict or advice; the US figure is a share of after-tax income, so call it a rough comparison. When basis is "categories" or retirementEstimated is true, say it is approximate. Never restate the plain totals.
 goals, whatsNew: only when there is something to say. whatsNew lists features shipped this month: say they are new, never give a date.
 If prevSparse is true, last month has far fewer transactions: say the comparison is rough rather than presenting swings as real.
-Overspending is a debt carried forward, not a failure. No scolding, no alarm, no advice, no "consider" or "should". Transfers and card payments are already excluded; do not mention them. Never mention merchants, account names or account numbers.
+Overspending is a debt carried forward, not a failure. No scolding, no alarm, no instructions, no "consider" or "should". You may ask at most one gentle question in the whole note when something looks worth the owner's attention ("Dining out has risen three months running. Intentional?"), never a directive. Transfers and card payments are already excluded; do not mention them. Never mention merchants, account names or account numbers.
 lifeNote: leave empty unless something unique shows up that the owner may want remembered for later months (income changed by 10% or more, or a major category changed by 30% or more with no seasonal or price explanation in the input). Then write one plain factual sentence from the input, such as "Income was $X, up from $Y." Never guess a cause. Facts in lifeNotes are already known: do not repeat them as news, but use them to explain a change they account for.`;
 
 /** JSON Schema for `output_config.format`, kept in step with `ReportNarrative`. */
@@ -444,6 +482,7 @@ export const REPORT_JSON_SCHEMA = {
     'savings',
     'goals',
     'whatsNew',
+    'lookAhead',
     'lifeNote',
   ],
   properties: {
@@ -469,6 +508,7 @@ export const REPORT_JSON_SCHEMA = {
     savings: { type: 'string' },
     goals: { type: 'string' },
     whatsNew: { type: 'string' },
+    lookAhead: { type: 'string' },
     lifeNote: { type: 'string' },
   },
 } as const;
@@ -548,6 +588,22 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
     month: d.month,
     prevMonth: d.prevMonth,
     prevSparse: d.prevSparse,
+    // Who the numbers belong to, so every section reads against the right peers: what the
+    // household carries (kinds only, no amounts) and how much of income each kind of cost claims.
+    household: {
+      has: householdFacts(
+        d.progress?.debt ?? [],
+        d.categories.map((c) => c.name),
+      ),
+      shareOfIncome: view(budgetPicture(d.cash.incomeCents, d.split, d.categories)),
+      profile: d.profile,
+      priorities: d.priorities,
+      benchmarkBasis:
+        'Benchmark figures are averages of all U.S. households, not matched to this one in income, size or whether there are children.',
+    },
+    ownHistory: ownHistory(d.netWorth.trendCents, d.categories),
+    lastMonthSaid: d.lastMonthSaid,
+    nextMonth: monthNameOf(d.month, 1),
     cash: {
       ...view({
         incomeCents: d.cash.incomeCents,
@@ -615,6 +671,17 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
       }),
       retirementEstimated: sv.retirementEstimated,
       basis: sv.basis,
+      context: {
+        goalPct: formatPct(SAVINGS_BENCHMARK.goalBp),
+        usAveragePct: formatPct(SAVINGS_BENCHMARK.usAverageBp),
+        usAverageAsOf: SAVINGS_BENCHMARK.usAverageAsOf,
+        household: householdFacts(
+          pr?.debt ?? [],
+          d.categories.map((c) => c.name),
+        ),
+        // Shares of income the budget's bills claim, so the rate is read against the whole budget.
+        shareOfIncome: view(budgetPicture(d.cash.incomeCents, d.split, d.categories)),
+      },
     },
     progress: pr && {
       debt: pr.debt.map(view),
@@ -643,16 +710,17 @@ export function parseNarrative(text: string): ReportNarrative | null {
     const o = json as Record<string, unknown>;
     // Trim over-long strings rather than discard a whole report for a few extra characters.
     for (const [k, n] of [
-      ['summary', 360],
+      ['summary', 640],
       ['seasonal', 260],
       ['movers', 420],
       ['budget', 300],
       ['yoy', 300],
       ['benchmarks', 300],
       ['netWorth', 300],
-      ['savings', 300],
+      ['savings', 420],
       ['goals', 300],
       ['whatsNew', 260],
+      ['lookAhead', 260],
       ['lifeNote', 160],
     ] as const)
       o[k] = clip(o[k], n);

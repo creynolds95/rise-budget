@@ -220,6 +220,7 @@ describe('narrative', () => {
     savings: '',
     goals: 'g',
     whatsNew: 'k',
+    lookAhead: '',
     lifeNote: '',
   };
   it('accepts a valid object and trims long strings', () => {
@@ -233,7 +234,7 @@ describe('narrative', () => {
       }),
     );
     expect(long?.movers).toHaveLength(420);
-    expect(long?.summary).toHaveLength(360);
+    expect(long?.summary).toHaveLength(640);
     expect(long?.chips[0]?.text).toHaveLength(48);
   });
   it('rejects junk', () => {
@@ -296,6 +297,9 @@ const data: ReportData = {
   weather: null,
   gas: null,
   lifeNotes: [],
+  profile: '',
+  priorities: '',
+  lastMonthSaid: '',
 };
 
 describe('prompt and fallback', () => {
@@ -330,6 +334,30 @@ describe('prompt and fallback', () => {
     expect(p).toContain('"highsVsLastYear":"8°F colder"');
     expect(p).toContain('"vsLastMonth":"$0.12 a gallon higher"');
     expect(p).toContain('"vsLastYear":"$0.29 a gallon lower"');
+  });
+  it('gives the savings rate its goal, the US average and the household picture', () => {
+    const p = buildReportPrompt(
+      {
+        ...data,
+        savings: {
+          savingsCents: 0,
+          debtPrincipalCents: 70_400,
+          retirementCents: 74_000,
+          retirementEstimated: false,
+          totalCents: 144_400,
+          rateBp: 1390,
+          avgRateBp: 760,
+          basis: 'balances',
+        },
+      },
+      usd,
+    );
+    expect(p).toContain('"goalPct":"15%"');
+    expect(p).toContain('"usAveragePct":"3.8%"');
+    expect(p).toContain('"usAverageAsOf":"September 2026"');
+    expect(p).toContain('"household":{"has":[]');
+    expect(p).toContain('"shareOfIncome"');
+    expect(p).not.toMatch(/Bp"/);
   });
   it('carries only category names and aggregates', () => {
     expect(buildReportPrompt(data, usd)).not.toMatch(/merchant|account|email/i);

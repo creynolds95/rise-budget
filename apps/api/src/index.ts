@@ -236,9 +236,16 @@ async function monthlyReportStep(
     now,
     window,
     fetch,
-    contextOptions(user.settings, env.EIA_API_KEY),
+    {
+      ...contextOptions(user.settings, env.EIA_API_KEY),
+      // The 1st's tick waits for a sync after local midnight (1 am at the latest, Central).
+      ...(window === 'first'
+        ? { syncedSince: `${now.toISOString().slice(0, 8)}01T06:00:00Z` }
+        : {}),
+    },
   );
-  if (result !== 'skipped') log({ job: 'monthly-report', ok: result === 'done', window });
+  if (result === 'waiting') log({ job: 'monthly-report', ok: true, waiting: 'no sync yet' });
+  else if (result !== 'skipped') log({ job: 'monthly-report', ok: result === 'done', window });
 }
 
 /** One JSON line per cron run, for Workers Logs ([observability] in wrangler.toml). */

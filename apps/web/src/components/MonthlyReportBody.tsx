@@ -5,8 +5,10 @@ import {
   type ReportCategory,
   type ReportData,
   type ReportNarrative,
+  formatPct,
+  SAVINGS_BENCHMARK,
 } from '@rise/shared/report';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { formatCents } from '../lib/money';
 import { monthName } from '../lib/dates';
 import { FillBar } from './primitives/FillBar';
@@ -17,10 +19,6 @@ export interface ReportControls {
   writing: boolean;
   failed: boolean;
   onWrite: () => void;
-  /** Where weather and gas come from: five digits, or empty. */
-  zip: string;
-  zipPending: boolean;
-  onZip: (zip: string) => void;
   /** A fact from this report the owner can keep for later months; null when there is none. */
   lifeNote: { text: string; pending: boolean; onKeep: () => void; onDismiss: () => void } | null;
 }
@@ -114,18 +112,23 @@ export function MonthlyReportBody({
         </>
       )}
 
+      {n?.lookAhead && (
+        <Card title="Next month" text={n.lookAhead}>
+          {null}
+        </Card>
+      )}
+
       {controls?.lifeNote && <LifeNote note={controls.lifeNote} />}
 
       {controls?.keySet && (
         <div className="space-y-2 pt-2">
-          <ZipField zip={controls.zip} pending={controls.zipPending} onSave={controls.onZip} />
           <button
             type="button"
             disabled={controls.writing}
             onClick={controls.onWrite}
             className="min-h-11 w-full rounded-input bg-sage-600 type-body font-semibold text-surface disabled:opacity-60"
           >
-            {controls.writing ? 'Writing…' : report.narrative ? 'Rewrite summary' : 'Write summary'}
+            {controls.writing ? 'Writing…' : report.narrative ? 'Run again' : 'Write summary'}
           </button>
           {controls.failed && (
             <p role="alert" className="type-caption text-clay-text">
@@ -565,6 +568,19 @@ function SavingsBlock({ s, p }: { s: ReportData['savings']; p: ReportData['progr
             Savings rate: the share of income that went to savings, loan principal and retirement.
             {s.basis === 'categories' && ' Estimated from category names.'}
           </p>
+          <div className="mt-3">
+            <FillBar
+              filledCents={Math.max(0, s.rateBp)}
+              targetCents={Math.max(2 * SAVINGS_BENCHMARK.goalBp, s.rateBp)}
+              markCents={SAVINGS_BENCHMARK.goalBp}
+              tick={null}
+              thin
+            />
+            <p className="mt-2 type-caption text-ink-muted">
+              Goal {formatPct(SAVINGS_BENCHMARK.goalBp)} · US average{' '}
+              {formatPct(SAVINGS_BENCHMARK.usAverageBp)}
+            </p>
+          </div>
         </div>
       )}
       {s && (
@@ -672,44 +688,5 @@ function LifeNote({ note }: { note: NonNullable<ReportControls['lifeNote']> }) {
         </button>
       </div>
     </section>
-  );
-}
-
-/** The ZIP that weather and gas prices are looked up for. Only the ZIP leaves the app. */
-function ZipField({
-  zip,
-  pending,
-  onSave,
-}: {
-  zip: string;
-  pending: boolean;
-  onSave: (zip: string) => void;
-}) {
-  const [v, setV] = useState(zip);
-  const ok = /^(\d{5})?$/.test(v);
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-3">
-      <label htmlFor="report-zip" className="type-body">
-        ZIP for weather and gas
-      </label>
-      <div className="flex items-center gap-2">
-        <input
-          id="report-zip"
-          inputMode="numeric"
-          maxLength={5}
-          value={v}
-          onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
-          className="money h-11 w-24 rounded-input bg-hairline px-3 text-right type-body"
-        />
-        <button
-          type="button"
-          disabled={!ok || pending || v === zip}
-          onClick={() => onSave(v)}
-          className="min-h-11 rounded-input bg-hairline px-3 type-body disabled:opacity-50"
-        >
-          Save
-        </button>
-      </div>
-    </div>
   );
 }

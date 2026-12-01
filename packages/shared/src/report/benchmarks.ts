@@ -88,3 +88,19 @@ export function benchmarkGroupOf(categoryName: string): BenchmarkGroup | null {
   for (const [group, re] of MATCHERS) if (re.test(categoryName)) return group;
   return null;
 }
+
+/**
+ * Reference points for the savings rate in the monthly report. Static like the rest of this
+ * file: nothing about the owner's money leaves the app to fetch them. Refresh `usAverageAsOf`
+ * and `usAverageBp` when the report is next reviewed.
+ *
+ * The goal is the common planning rule of thumb: about 15% of income saved for retirement and
+ * other goals, which is how the report's own rate counts (savings, loan principal, retirement).
+ * The US figure is the Bureau of Economic Analysis personal saving rate, a share of after-tax
+ * income, so it is a rough comparison rather than a like for like one.
+ */
+export const SAVINGS_BENCHMARK = {
+  goalBp: 1_500,
+  usAverageBp: 380,
+  usAverageAsOf: 'September 2026',
+} as const;

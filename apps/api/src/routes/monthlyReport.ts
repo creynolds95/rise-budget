@@ -66,6 +66,8 @@ monthlyReport.get('/', async (c) => {
     zip: user.settings.monthlyReport.zip,
     gasKeySet: Boolean(c.env.EIA_API_KEY),
     lifeNotes: user.settings.monthlyReport.lifeNotes,
+    profile: user.settings.monthlyReport.profile,
+    priorities: user.settings.monthlyReport.priorities,
   });
 });
 

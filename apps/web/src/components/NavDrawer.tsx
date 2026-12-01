@@ -10,6 +10,7 @@ export const MENU_ITEMS: { label: string; to: string }[] = [
   { label: 'Review', to: '/review' },
   { label: 'Recurring', to: '/recurring' },
   { label: 'Reports', to: '/settings/reports?from=Dashboard|/' },
+  { label: 'Monthly Brief', to: '/monthly?from=Dashboard|/' },
   { label: 'Investments', to: '/settings/investments?from=Dashboard|/' },
   { label: 'Categories', to: '/settings/categories?from=Dashboard|/' },
   { label: 'Rules', to: '/settings/rules?from=Dashboard|/' },

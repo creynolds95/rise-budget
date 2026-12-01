@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { mulDiv } from '../budget/money';
+import { benchmarkGroupOf } from './benchmarks';
 
 /**
  * Savings, debt payoff and budget context for the monthly report (SPEC §12.6). Pure.
@@ -128,4 +129,81 @@ export function compareBudget(
     spentCents: real.reduce((n, r) => n + r.spentCents, 0),
     over,
   };
+}
+
+/**
+ * Plain facts about the household's situation, from loan kinds still owed and category names,
+ * so the savings rate can be read in context. No amounts, names or places: just kinds.
+ */
+export function householdFacts(
+  debt: readonly { label: string; owedCents: number }[],
+  categoryNames: readonly string[],
+): string[] {
+  const owes = (re: RegExp) => debt.some((d) => d.owedCents > 0 && re.test(d.label));
+  const has = (re: RegExp) => categoryNames.some((n) => re.test(n));
+  const out: string[] = [];
+  if (owes(/mortgage/i)) out.push('a mortgage');
+  if (owes(/student/i)) out.push('student loans');
+  if (has(/day\s?care|child\s?care|preschool|nanny|babysit/i)) out.push('childcare costs');
+  else if (has(/\bkids?\b|\bchild(ren)?\b|\bbaby\b|diaper/i)) out.push('children');
+  return out;
+}
+
+const CHILDCARE = /day\s?care|child\s?care|preschool|nanny|babysit/i;
+
+/**
+ * How the month's income was claimed, as shares of income in basis points, so the savings rate
+ * can be read against the whole budget: what is left to save after the bills that do not flex.
+ * Null shares when there is no income.
+ */
+export function budgetPicture(
+  incomeCents: number,
+  split: Pick<ReportSplit, 'spendingCents' | 'debtPaymentCents'>,
+  categories: readonly { name: string; cents: number }[],
+): {
+  spendingBp: number | null;
+  debtPaymentsBp: number | null;
+  housingBp: number | null;
+  childcareBp: number | null;
+} {
+  const share = (cents: number) => rateBp(cents, incomeCents);
+  const sum = (f: (name: string) => boolean) =>
+    categories.reduce((n, c) => (f(c.name) ? n + c.cents : n), 0);
+  const childcare = sum((n) => CHILDCARE.test(n));
+  return {
+    spendingBp: share(split.spendingCents),
+    debtPaymentsBp: share(split.debtPaymentCents),
+    housingBp: share(
+      sum((n) => benchmarkGroupOf(n) === 'housing' && classifyCategory(n) !== 'debt'),
+    ),
+    childcareBp: childcare > 0 ? share(childcare) : null,
+  };
+}
+
+/**
+ * Where this month sits against the household's own recent months, in plain words: its own
+ * history is a fairer comparison than a national average. Only streaks and extremes across at
+ * least four months, from figures the report already holds.
+ */
+export function ownHistory(
+  netWorthTrendCents: readonly number[],
+  categories: readonly { name: string; cents: number; trend: readonly number[] }[],
+  minCents = 5_000,
+): string[] {
+  const out: string[] = [];
+  let up = 0;
+  for (let i = netWorthTrendCents.length - 1; i > 0; i--) {
+    if ((netWorthTrendCents[i] as number) > (netWorthTrendCents[i - 1] as number)) up++;
+    else break;
+  }
+  if (up >= 2) out.push(`Net worth has risen ${up} months in a row.`);
+  for (const c of categories) {
+    if (c.trend.length < 4 || c.cents < minCents || c.name === 'Everything else') continue;
+    const before = c.trend.slice(0, -1);
+    if (c.cents > Math.max(...before))
+      out.push(`${c.name} is its highest in ${c.trend.length} months.`);
+    else if (c.cents < Math.min(...before))
+      out.push(`${c.name} is its lowest in ${c.trend.length} months.`);
+  }
+  return out.slice(0, 5);
 }

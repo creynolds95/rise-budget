@@ -5,7 +5,7 @@ import { markReportSeen, reportCard, seenReports } from '../lib/reportSeen';
 import { useReportReady } from '../lib/queries';
 
 /**
- * "Your October report is ready": a card on the Dashboard from the 1st, until the report is
+ * "Your October Monthly Brief is ready": a card on the Dashboard from the 1st, until the report is
  * opened or the card dismissed on this device. Switched off under Settings → Alerts.
  */
 export function ReportReadyNote() {
@@ -15,7 +15,7 @@ export function ReportReadyNote() {
   if (!card || !ready) return null;
   return (
     <section
-      aria-label="Monthly report"
+      aria-label="Monthly Brief"
       className="mb-4 flex items-center justify-between gap-2 rounded-card bg-sage-100 pl-4 shadow-soft"
     >
       <Link to={card.to} className="min-h-11 flex-1 py-3 type-body font-semibold text-sage-700">

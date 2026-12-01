@@ -23,6 +23,7 @@ const NARRATIVE = {
   savings: '',
   goals: '',
   whatsNew: '',
+  lookAhead: '',
   lifeNote: '',
 };
 
@@ -248,6 +249,30 @@ describe('monthly report: the monthly cron step', () => {
       await runMonthlyReportCron(second.u.userId, env.DB, 'k', [], at('2026-10-03'), 'retry', f),
     ).toBe('failed');
     expect((await getReportRow(second.u.userId, env.DB, '2026-09'))?.model).toBe('none');
+  });
+
+  it('waits for a sync after the month ended, then writes', async () => {
+    const { u } = await seed();
+    const { f } = fakeFetch();
+    const opts = { zip: '', lifeNotes: [], syncedSince: '2026-10-01T06:00:00Z' };
+    const run = () =>
+      runMonthlyReportCron(u.userId, env.DB, 'k', [], at('2026-10-01'), 'first', f, opts);
+    expect(await run()).toBe('waiting');
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toBeNull();
+    // A sync from the night before does not count; one on the 1st does.
+    await env.DB.prepare(
+      "INSERT INTO sync_run (id, user_id, started_at, status) VALUES ('s1', ?1, '2026-09-30T23:00:00Z', 'ok')",
+    )
+      .bind(u.userId)
+      .run();
+    expect(await run()).toBe('waiting');
+    await env.DB.prepare(
+      "INSERT INTO sync_run (id, user_id, started_at, status) VALUES ('s2', ?1, '2026-10-01T13:15:00Z', 'ok')",
+    )
+      .bind(u.userId)
+      .run();
+    expect(await run()).toBe('done');
+    expect(await run()).toBe('skipped');
   });
 
   it('rolls over the year: January writes December', async () => {
@@ -478,5 +503,27 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     const down = (async () => new Response('no', { status: 500 })) as unknown as typeof fetch;
     const dead = await run(ZIP, 'k', down);
     expect([dead.weather, dead.gas]).toEqual([null, null]);
+  });
+
+  it("carries the owner's words and last month's summary into the data", async () => {
+    const { u } = await seed();
+    await env.DB.prepare(
+      "INSERT INTO monthly_report (user_id, period_id, generated_at, model, data_json, narrative_json) VALUES (?1, '2026-08', '2026-09-01T16:00:00Z', 'm', '{}', ?2)",
+    )
+      .bind(u.userId, JSON.stringify({ ...NARRATIVE, summary: 'Power was up in August.' }))
+      .run();
+    const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null, {
+      zip: '',
+      lifeNotes: [],
+      profile: 'A small family.',
+      priorities: 'Pay down loans.',
+    });
+    expect([data.profile, data.priorities, data.lastMonthSaid]).toEqual([
+      'A small family.',
+      'Pay down loans.',
+      'Power was up in August.',
+    ]);
+    const none = await computeReportData(u.userId, env.DB, '2026-11', '2026-12-02', [], null);
+    expect(none.lastMonthSaid).toBe('');
   });
 });

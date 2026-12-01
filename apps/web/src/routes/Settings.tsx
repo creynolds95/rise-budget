@@ -44,6 +44,7 @@ import { currentSubscription, disablePush, enablePush, pushSupport } from '../li
 import { isStale, RUNNING, updateApp, useLatestBuild } from '../lib/version';
 import { healthSummary } from '../lib/health';
 import { HealthSection, useHealthChecks } from './Health';
+import { MonthlyReportSettings } from './MonthlyReportSettings';
 import { ShareSection } from './Share';
 import { SplashSection } from './SplashSettings';
 import {
@@ -75,6 +76,7 @@ const SECTIONS = {
   categories: 'Categories',
   investments: 'Investments',
   reports: 'Reports',
+  monthly: 'Monthly Brief',
   rules: 'Rules',
   tags: 'Tags',
   sync: 'Bank sync',
@@ -158,6 +160,13 @@ export function Settings() {
                   ? 'Plans carry forward'
                   : 'One month at a time'
                 : undefined
+            }
+          />
+          <Card
+            to="/settings/monthly"
+            title="Monthly Brief"
+            state={
+              me ? (me.settings.monthlyReport.profile ? 'Household set' : 'Not set') : undefined
             }
           />
         </ul>
@@ -306,6 +315,7 @@ export function SettingsSection() {
           {s === 'appearance' && <AppearanceSection />}
           {s === 'splash' && <SplashSection />}
           {s === 'budget' && <BudgetSection />}
+          {s === 'monthly' && <MonthlyReportSettings />}
           {s === 'alerts' && <AlertsSection />}
           {s === 'categories' && <CategoriesSection />}
           {s === 'rules' && <RulesSection />}
@@ -428,7 +438,7 @@ const ALERT_ROWS: {
 
 const REPORT_ROW = {
   key: 'monthlyReport',
-  label: 'Monthly report ready',
+  label: 'Monthly Brief ready',
   hint: 'A card on the Dashboard on the 1st, until you open or dismiss it',
 } as const;
 

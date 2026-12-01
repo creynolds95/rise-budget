@@ -8,11 +8,13 @@ import { backupDate, expiredBackups } from './sql';
  */
 export const HOUSEKEEPING_CRON = '30 9 * * *';
 /**
- * The 1st of the month at 16:00 UTC (10-11 am Central), after the owner's morning syncs. Not a
+ * The 1st of the month at 16:00 UTC (10-11 am Central), after the owner's morning syncs, and
+ * on the hour until 23:00 UTC so a skipped tick or a late sync is caught up the same day. Not a
  * cron of its own (the free plan allows 5 per account): the per-minute tick checks the time.
  */
 export function isMonthlyReportTick(at: Date): boolean {
-  return at.getUTCDate() === 1 && at.getUTCHours() === 16 && at.getUTCMinutes() === 0;
+  const h = at.getUTCHours();
+  return at.getUTCDate() === 1 && h >= 16 && h <= 23 && at.getUTCMinutes() === 0;
 }
 
 export type HousekeepingResult = { pruned: string[]; rowsPruned: number };

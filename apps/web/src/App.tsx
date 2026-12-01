@@ -48,6 +48,9 @@ const Savings = lazyPage(() => import('./routes/Savings').then((m) => m.Savings)
 const Binder = lazyPage(() => import('./routes/Binder').then((m) => m.Binder));
 const Taxes = lazyPage(() => import('./routes/Taxes').then((m) => m.Taxes));
 const PLANNING = [Retirement, Debt, Mortgage, Savings, Binder, Taxes];
+const MonthlyReportPage = lazy(() =>
+  import('./routes/MonthlyReportPage').then((m) => ({ default: m.MonthlyReportPage })),
+);
 const Welcome = lazy(() => import('./routes/Welcome').then((m) => ({ default: m.Welcome })));
 
 /** Stand-in while a split-off page's code loads. */
@@ -168,6 +171,14 @@ export function App() {
             }
           />
           <Route path="reports" element={<Navigate to="/settings/reports" replace />} />
+          <Route
+            path="monthly"
+            element={
+              <Later>
+                <MonthlyReportPage />
+              </Later>
+            }
+          />
           <Route path="settings/:section" element={<SettingsSection />} />
           <Route
             path="welcome"

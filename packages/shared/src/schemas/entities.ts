@@ -399,8 +399,12 @@ export const UserSettings = z.object({
         .default(''),
       /** Facts the owner confirmed or dismissed from past reports, newest last. */
       lifeNotes: z.array(LifeNote).max(12).default([]),
+      /** The owner's own words about the household, read by the report every month. */
+      profile: z.string().max(400).default(''),
+      /** Household goals in general terms, in the owner's words. */
+      priorities: z.string().max(300).default(''),
     })
-    .default({ zip: '', lifeNotes: [] }),
+    .default({ zip: '', lifeNotes: [], profile: '', priorities: '' }),
   splash: SplashSettings.default(SPLASH_DEFAULTS),
 });
 export type UserSettings = z.infer<typeof UserSettings>;
