@@ -10,6 +10,7 @@ import {
   changelogFor,
   fallbackHeadlines,
   formatUsd,
+  groundNarrative,
   growthBp,
   isPrevSparse,
   monthReturnBp,
@@ -296,6 +297,7 @@ const data: ReportData = {
   yoy: [],
   weather: null,
   gas: null,
+  outside: null,
   lifeNotes: [],
   profile: '',
   priorities: '',
@@ -334,6 +336,76 @@ describe('prompt and fallback', () => {
     expect(p).toContain('"highsVsLastYear":"8°F colder"');
     expect(p).toContain('"vsLastMonth":"$0.12 a gallon higher"');
     expect(p).toContain('"vsLastYear":"$0.29 a gallon lower"');
+  });
+  describe('outside data', () => {
+    const outside = {
+      savingsRate: { asOf: '2026-10-01', bp: 410, prevBp: 380, yearAgoBp: 460 },
+      mortgage30: { asOf: '2026-11-26', bp: 623, prevBp: 630, yearAgoBp: 680 },
+      prices: [{ label: 'Groceries (food at home)', asOf: '2026-10-01', yoyBp: 310, momBp: -20 }],
+      regionalPrices: [],
+      homePrices: null,
+      area: {
+        year: 2024,
+        medianHouseholdIncomeCents: 8_500_000,
+        medianFamilyIncomeCents: null,
+        kidsShareBp: 2_800,
+        medianHomeValueCents: null,
+        medianRentCents: null,
+      },
+    };
+    it('labels every figure with an as-of and names the latest available month', () => {
+      const savings = {
+        savingsCents: 0,
+        debtPrincipalCents: 70_400,
+        retirementCents: 74_000,
+        retirementEstimated: false,
+        totalCents: 144_400,
+        rateBp: 1390,
+        avgRateBp: 760,
+        basis: 'balances' as const,
+      };
+      const p = buildReportPrompt({ ...data, savings, outside }, usd);
+      expect(p).toContain('"latestAvailable":"October 2026"');
+      expect(p).toContain('"asOf":"week of November 26, 2026"');
+      expect(p).toContain('"vsYearAgo":"up 3.1%"');
+      expect(p).toContain('"vsPreviousReading":"down 0.2%"');
+      expect(p).toContain('"medianHouseholdIncome":"$85000.00"');
+      expect(p).toContain('"householdsWithChildrenPct":"28%"');
+      // The live saving rate replaces the static one, with its own date.
+      expect(p).toContain('"usAveragePct":"4.1%"');
+      expect(p).toContain('"usAverageAsOf":"October 2026"');
+      // No series ids or raw basis points in what the model sees.
+      expect(p).not.toMatch(/CUUR|PSAVERT|STHPI|Bp"/);
+    });
+    it('has no outside block without data', () => {
+      const p = buildReportPrompt(data, usd);
+      expect(p).toContain('"outside":null');
+      expect(p).not.toContain('latestAvailable');
+    });
+    it('drops a sentence quoting a number the outside block did not hold', () => {
+      const input = buildReportPrompt({ ...data, outside }, usd);
+      const empty = parseNarrative(
+        JSON.stringify({
+          summary: 'Grocery prices are up 3.1% on a year ago. Rents are up 9.4% locally.',
+          chips: [],
+          seasonal: '',
+          movers: '',
+          budget: '',
+          yoy: '',
+          benchmarks: '',
+          netWorth: '',
+          savings: '',
+          goals: '',
+          whatsNew: '',
+          lookAhead: '',
+          lifeNote: '',
+        }),
+      );
+      expect(empty).not.toBeNull();
+      const g = groundNarrative(empty as NonNullable<typeof empty>, input);
+      expect(g.dropped).toBe(1);
+      expect(g.narrative.summary).toBe('Grocery prices are up 3.1% on a year ago.');
+    });
   });
   it('gives the savings rate its goal, the US average and the household picture', () => {
     const p = buildReportPrompt(

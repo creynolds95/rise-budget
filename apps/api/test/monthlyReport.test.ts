@@ -505,6 +505,129 @@ describe('monthly report: weather, gas and notes from the owner', () => {
     expect([dead.weather, dead.gas]).toEqual([null, null]);
   });
 
+  describe('outside data (FRED, BLS, Census)', () => {
+    const fredRows = (vals: Record<string, string>) => ({
+      observations: Object.entries(vals).map(([date, value]) => ({ date, value })),
+    });
+    const blsSeries = (id: string, now: string, ago: string) => ({
+      seriesID: id,
+      data: [
+        { year: '2026', period: 'M10', value: now },
+        { year: '2025', period: 'M10', value: ago },
+      ],
+    });
+    const outsideFetch = (
+      hits: { url: string; body?: string }[],
+      opts: { blsDown?: boolean } = {},
+    ) =>
+      (async (url: string, init?: { body?: string }) => {
+        hits.push({ url, ...(init?.body ? { body: init.body } : {}) });
+        if (url.includes('zippopotam'))
+          return Response.json({
+            places: [{ latitude: '10.5', longitude: '-20.5', 'state abbreviation': 'TX' }],
+          });
+        if (url.includes('api.bls.gov')) {
+          if (opts.blsDown) return new Response('no', { status: 500 });
+          const ids = (JSON.parse(init?.body ?? '{}') as { seriesid: string[] }).seriesid;
+          return Response.json({
+            status: 'REQUEST_SUCCEEDED',
+            Results: { series: ids.map((id) => blsSeries(id, '103', '100')) },
+          });
+        }
+        if (url.includes('stlouisfed.org')) {
+          const id = new URL(url).searchParams.get('series_id');
+          if (id === 'PSAVERT')
+            return Response.json(
+              fredRows({ '2025-09-01': '4.6', '2026-09-01': '3.8', '2026-10-01': '4.1' }),
+            );
+          if (id === 'MORTGAGE30US')
+            return Response.json(
+              fredRows({ '2025-11-26': '6.8', '2026-11-19': '6.3', '2026-11-26': '6.23' }),
+            );
+          if (id?.startsWith('CUUR'))
+            return Response.json(fredRows({ '2025-10-01': '200', '2026-10-01': '208' }));
+          return new Response('no', { status: 500 });
+        }
+        if (url.includes('census.gov')) {
+          if (url.includes('/2026/')) return new Response('no', { status: 404 });
+          return Response.json([
+            [
+              'B19013_001E',
+              'B19113_001E',
+              'B11001_001E',
+              'B11003_003E',
+              'B11003_010E',
+              'B11003_016E',
+              'B25077_001E',
+              'B25064_001E',
+              'zip code tabulation area',
+            ],
+            ['85000', '98000', '1000', '200', '20', '60', '310000', '1450', '12345'],
+          ]);
+        }
+        return new Response('no', { status: 500 });
+      }) as unknown as typeof fetch;
+    const run = async (o: Partial<Parameters<typeof computeReportData>[6]>, f: typeof fetch) => {
+      const { u } = await seed();
+      return computeReportData(u.userId, env.DB, '2026-11', '2026-12-01', [], f, {
+        zip: '12345',
+        lifeNotes: [],
+        ...o,
+      });
+    };
+
+    it('reads FRED, BLS and Census as of the month and sends only ids, state and ZIP', async () => {
+      const hits: { url: string; body?: string }[] = [];
+      const data = await run(
+        { fredKey: 'fred-k', blsKey: 'bls-k', censusKey: 'census-k' },
+        outsideFetch(hits),
+      );
+      expect(data.outside?.savingsRate).toEqual({
+        asOf: '2026-10-01',
+        bp: 410,
+        prevBp: 380,
+        yearAgoBp: null,
+      });
+      expect(data.outside?.mortgage30).toMatchObject({
+        asOf: '2026-11-26',
+        bp: 623,
+        yearAgoBp: 680,
+      });
+      expect(data.outside?.prices).toHaveLength(5);
+      expect(data.outside?.prices[0]).toMatchObject({ yoyBp: 300, asOf: '2026-10-01' });
+      expect(data.outside?.regionalPrices.map((p) => p.label)).toContain('South region: shelter');
+      // Census steps back from an unpublished year to the latest one.
+      expect(data.outside?.area).toMatchObject({
+        year: 2025,
+        medianHouseholdIncomeCents: 8_500_000,
+        kidsShareBp: 2_800,
+      });
+      expect(hits.find((h) => h.url.includes('census.gov'))).toBeDefined();
+      expect(hits.some((h) => /Groceries|Childcare|SECRET/i.test(h.url + (h.body ?? '')))).toBe(
+        false,
+      );
+    });
+
+    it('falls back to FRED prices when BLS fails, and leaves out what has no key', async () => {
+      const viaFred = await run({ fredKey: 'f', blsKey: 'b' }, outsideFetch([], { blsDown: true }));
+      expect(viaFred.outside?.prices).toHaveLength(5);
+      expect(viaFred.outside?.regionalPrices).toEqual([]);
+      expect(viaFred.outside?.area).toBeNull();
+      const noKeys = await run({}, outsideFetch([]));
+      expect(noKeys.outside).toBeNull();
+    });
+
+    it('fails soft: dead sources leave outside empty and the report still computes', async () => {
+      const down = (async () => new Response('no', { status: 500 })) as unknown as typeof fetch;
+      const d = await run({ fredKey: 'f', blsKey: 'b', censusKey: 'c' }, down);
+      expect(d.outside).toBeNull();
+      const boom = (async () => {
+        throw new Error('network');
+      }) as unknown as typeof fetch;
+      expect((await run({ fredKey: 'f', blsKey: 'b', censusKey: 'c' }, boom)).outside).toBeNull();
+    });
+  });
+
   it("carries the owner's words and last month's summary into the data", async () => {
     const { u } = await seed();
     await env.DB.prepare(

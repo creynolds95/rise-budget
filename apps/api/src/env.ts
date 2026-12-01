@@ -20,6 +20,13 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   /** Optional. Adds the regional gas price to the monthly report (free key from eia.gov). */
   EIA_API_KEY?: string;
+  /** Optional. National saving rate, mortgage rate and consumer prices for the monthly report
+   * (free key from fred.stlouisfed.org). Worker Secret; never returned or logged. */
+  FRED_API_KEY?: string;
+  /** Optional. BLS API v2 key: category and regional consumer prices (FRED covers national ones without it). */
+  BLS_API_KEY?: string;
+  /** Optional. Income and household makeup for the owner's ZIP area (free key from census.gov). */
+  CENSUS_API_KEY?: string;
 }
 
 export interface AppEnv {

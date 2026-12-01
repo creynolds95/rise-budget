@@ -15,6 +15,10 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     text: 'Activity log: edits, syncs and performance are recorded for review.',
   },
   { date: '2026-11-24', text: 'Monthly report with charts and a short written summary.' },
+  {
+    date: '2026-12-01',
+    text: 'Monthly report compares against live national prices, rates and your area (FRED, BLS, Census).',
+  },
 ];
 
 export function changelogFor(month: string): ChangelogEntry[] {
