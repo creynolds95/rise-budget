@@ -4,6 +4,8 @@ import { getReportRow } from '../src/db';
 import {
   computeReportData,
   generateAndStore,
+  generateAndStoreDetailed,
+  describeFailure,
   generateNarrative,
   runMonthlyReportCron,
 } from '../src/lib/monthlyReport';
@@ -248,6 +250,99 @@ describe('monthly report: the model call', () => {
     const r = await generateNarrative('k', data, f);
     expect(r?.narrative.summary.length).toBeLessThanOrEqual(640);
     expect(r?.narrative.summary.endsWith('.')).toBe(true);
+  });
+
+  it('names why a run failed, and a failed run keeps the previous brief', async () => {
+    const { u } = await seed();
+    const ok = fakeFetch().f;
+    expect(
+      await generateAndStoreDetailed(u.userId, env.DB, 'k', '2026-09', '2026-10-02', [], ok),
+    ).toEqual({ ok: true });
+    const before = await getReportRow(u.userId, env.DB, '2026-09');
+    const run = (model: () => Response) =>
+      generateAndStoreDetailed(
+        u.userId,
+        env.DB,
+        'k',
+        '2026-09',
+        '2026-10-02',
+        [],
+        fakeFetch({ model }).f,
+      );
+    const cases: [() => Response, string, RegExp][] = [
+      [
+        () =>
+          new Response('{"error":{"type":"authentication_error","message":"bad key"}}', {
+            status: 401,
+          }),
+        'http',
+        /API key was rejected \(401\)/,
+      ],
+      [
+        () =>
+          new Response('{"error":{"type":"invalid_request_error","message":"nope"}}', {
+            status: 400,
+          }),
+        'http',
+        /400: invalid_request_error: nope/,
+      ],
+      [() => modelReply('not json'), 'unreadable', /not valid JSON/],
+      [
+        () => modelReply(JSON.stringify({ story: 5 })),
+        'unreadable',
+        /did not fit the schema at "story"/,
+      ],
+      [
+        () =>
+          new Response(JSON.stringify({ stop_reason: 'max_tokens', content: [] }), { status: 200 }),
+        'max_tokens',
+        /ran out of room/,
+      ],
+      [
+        () =>
+          new Response(JSON.stringify({ stop_reason: 'refusal', content: [] }), { status: 200 }),
+        'refusal',
+        /declined/,
+      ],
+    ];
+    for (const [model, code, msg] of cases) {
+      const r = await run(model);
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.failure.code).toBe(code);
+        expect(describeFailure(r.failure)).toMatch(msg);
+        expect(describeFailure(r.failure)).not.toContain('k"');
+      }
+    }
+    expect(await getReportRow(u.userId, env.DB, '2026-09')).toEqual(before);
+  });
+
+  it('reports a timeout and a dropped connection distinctly', async () => {
+    const { u } = await seed();
+    const err = (name: string) =>
+      (async () => {
+        throw Object.assign(new Error('x'), { name });
+      }) as unknown as typeof fetch;
+    const t = await generateAndStoreDetailed(
+      u.userId,
+      env.DB,
+      'k',
+      '2026-09',
+      '2026-10-02',
+      [],
+      err('TimeoutError'),
+    );
+    expect(t).toMatchObject({ ok: false, failure: { code: 'timeout' } });
+    const n = await generateAndStoreDetailed(
+      u.userId,
+      env.DB,
+      'k',
+      '2026-09',
+      '2026-10-02',
+      [],
+      err('Error'),
+    );
+    expect(n).toMatchObject({ ok: false, failure: { code: 'network' } });
   });
 
   it('survives the network failing outright', async () => {

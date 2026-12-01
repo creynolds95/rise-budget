@@ -66,7 +66,9 @@ function Finished({ month }: { month: string }) {
         )}
         {write.isError && (
           <p role="alert" className="mt-2 type-caption text-clay-text">
-            The summary could not be written. Try again.
+            {write.error instanceof Error
+              ? write.error.message
+              : 'The summary could not be written. Try again.'}
           </p>
         )}
       </>
@@ -89,6 +91,7 @@ function Finished({ month }: { month: string }) {
               keySet,
               writing: write.isPending,
               failed: write.isError,
+              error: write.error instanceof Error ? write.error.message : '',
               onWrite: () => write.mutate(month),
               lifeNote:
                 proposed && !lifeNotes.some((n) => n.month === month)

@@ -23,6 +23,7 @@ import {
   isPrevSparse,
   monthReturnBp,
   parseNarrative,
+  parseNarrativeDetailed,
   topMovers,
   BENCHMARK_YEAR,
   figuresDrift,
@@ -445,6 +446,40 @@ export async function computeReportData(
   });
 }
 
+/** Why the model step failed. Never carries the key or any of the owner's figures. */
+export interface ModelFailure {
+  code: 'http' | 'timeout' | 'network' | 'refusal' | 'max_tokens' | 'unreadable' | 'empty';
+  status?: number;
+  detail?: string;
+}
+export interface FailureSink {
+  failure?: ModelFailure;
+}
+
+/** A sentence the owner can act on, for each way the model step can fail. */
+export function describeFailure(f: ModelFailure): string {
+  switch (f.code) {
+    case 'http':
+      if (f.status === 401 || f.status === 403)
+        return `The Anthropic API key was rejected (${f.status}). Check the ANTHROPIC_API_KEY secret.`;
+      if (f.status === 429)
+        return 'Anthropic is rate limiting or out of credit (429). Try again later.';
+      return `Anthropic returned an error (${f.status}${f.detail ? `: ${f.detail}` : ''}).`;
+    case 'timeout':
+      return 'The summary model took too long to answer. Try again.';
+    case 'network':
+      return 'Could not reach Anthropic from the server. Try again.';
+    case 'refusal':
+      return 'The model declined to write the summary. Try again.';
+    case 'max_tokens':
+      return 'The model ran out of room before finishing. Try again.';
+    case 'unreadable':
+      return `The model's answer could not be used: ${f.detail ?? 'unreadable'}.`;
+    case 'empty':
+      return "The model's top story did not pass the number check. Your previous brief was kept. Try again.";
+  }
+}
+
 export interface ModelResult {
   narrative: ReportNarrative;
   inputTokens: number;
@@ -461,7 +496,12 @@ async function askModel(
   apiKey: string,
   prompt: string,
   fetcher: typeof fetch,
+  sink?: FailureSink,
 ): Promise<ModelResult | null> {
+  const fail = (f: ModelFailure): null => {
+    if (sink) sink.failure = f;
+    return null;
+  };
   try {
     const res = await fetcher('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -483,23 +523,35 @@ async function askModel(
       }),
       signal: AbortSignal.timeout(25_000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const err = (await res.json().catch(() => null)) as {
+        error?: { type?: string; message?: string };
+      } | null;
+      return fail({
+        code: 'http',
+        status: res.status,
+        detail: [err?.error?.type, err?.error?.message].filter(Boolean).join(': ').slice(0, 200),
+      });
+    }
     const body = (await res.json()) as {
       stop_reason?: string;
       content?: { type: string; text?: string }[];
       usage?: { input_tokens?: number; output_tokens?: number };
     };
-    if (body.stop_reason === 'refusal' || body.stop_reason === 'max_tokens') return null;
+    if (body.stop_reason === 'refusal') return fail({ code: 'refusal' });
+    if (body.stop_reason === 'max_tokens') return fail({ code: 'max_tokens' });
     const text = body.content?.find((b) => b.type === 'text')?.text;
-    const narrative = text ? parseNarrative(text) : null;
-    if (!narrative) return null;
+    if (!text) return fail({ code: 'unreadable', detail: 'the answer had no text' });
+    const parsed = parseNarrativeDetailed(text);
+    if ('error' in parsed) return fail({ code: 'unreadable', detail: parsed.error });
     return {
-      narrative,
+      narrative: parsed.narrative,
       inputTokens: body.usage?.input_tokens ?? 0,
       outputTokens: body.usage?.output_tokens ?? 0,
     };
-  } catch {
-    return null;
+  } catch (e) {
+    const timedOut = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    return fail(timedOut ? { code: 'timeout' } : { code: 'network' });
   }
 }
 
@@ -512,6 +564,7 @@ export async function generateNarrative(
   apiKey: string,
   data: ReportData,
   fetcher: typeof fetch = fetch,
+  sink?: FailureSink,
 ): Promise<ModelResult | null> {
   const prompt = buildReportPrompt(data, formatUsd);
   // A blank top story is worse than a stray cut sentence, so an answer that kept a summary
@@ -520,7 +573,7 @@ export async function generateNarrative(
     r.dropped + (r.narrative.summary ? 0 : 1_000);
   let best: (ModelResult & { dropped: number }) | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await askModel(apiKey, prompt, fetcher);
+    const r = await askModel(apiKey, prompt, fetcher, sink);
     if (!r) break;
     const g = groundNarrative(r.narrative, prompt);
     // Nothing was flagged last month, so there is nothing to follow up on.
@@ -605,12 +658,33 @@ export async function generateAndStore(
   fetcher: typeof fetch = fetch,
   opts: ReportOptions = NO_OPTS,
 ): Promise<boolean> {
+  return (await generateAndStoreDetailed(userId, db, apiKey, month, today, goals, fetcher, opts))
+    .ok;
+}
+
+/**
+ * As `generateAndStore`, but says why it failed. A failed run stores nothing, so the previous
+ * brief stays as it was; so does an answer whose top story the number check emptied, which would
+ * otherwise replace a good brief with a blank one.
+ */
+export async function generateAndStoreDetailed(
+  userId: UserId,
+  db: D1Database,
+  apiKey: string,
+  month: string,
+  today: string,
+  goals: readonly SavingsGoal[],
+  fetcher: typeof fetch = fetch,
+  opts: ReportOptions = NO_OPTS,
+): Promise<{ ok: true } | { ok: false; failure: ModelFailure }> {
   const base = await computeReportData(userId, db, month, today, goals, fetcher, opts);
-  const first = await generateNarrative(apiKey, base, fetcher);
-  if (!first) return false;
+  const sink: FailureSink = {};
+  const first = await generateNarrative(apiKey, base, fetcher, sink);
+  if (!first) return { ok: false, failure: sink.failure ?? { code: 'network' } };
+  if (!first.narrative.summary) return { ok: false, failure: { code: 'empty' } };
   const { data, r } = await addYear(userId, db, apiKey, month, base, first, fetcher, opts);
   await storeReport(userId, db, month, data, r);
-  return true;
+  return { ok: true };
 }
 
 /** 'first': the run on the 1st, after the morning sync. 'retry': nights 2 and 3, only if missing. */

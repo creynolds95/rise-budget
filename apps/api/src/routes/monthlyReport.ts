@@ -7,7 +7,12 @@ import { getReportRow, getUser } from '../db';
 import type { AppEnv } from '../env';
 import { localToday } from '../lib/dates';
 import { AppError } from '../lib/errors';
-import { computeReportData, contextOptions, generateAndStore } from '../lib/monthlyReport';
+import {
+  computeReportData,
+  contextOptions,
+  describeFailure,
+  generateAndStoreDetailed,
+} from '../lib/monthlyReport';
 
 /**
  * The monthly report (SPEC §12.6). Reading never needs a key: with no stored narrative it
@@ -90,7 +95,12 @@ monthlyReport.post('/generate', async (c) => {
   const body = Query.safeParse(await c.req.json().catch(() => null));
   if (!body.success) throw new AppError(400, 'BAD_REQUEST', 'month is required (YYYY-MM)');
   const key = c.env.ANTHROPIC_API_KEY;
-  if (!key) throw new AppError(409, 'CONFLICT', 'No Anthropic API key is set on this deployment');
+  if (!key)
+    throw new AppError(
+      409,
+      'CONFLICT',
+      'No Anthropic API key is set on this deployment (ANTHROPIC_API_KEY)',
+    );
   const { month } = body.data;
   const { userId, user, today, goals } = await load(c);
   if (!hasEnded(month, today))
@@ -99,7 +109,7 @@ monthlyReport.post('/generate', async (c) => {
       'CONFLICT',
       'That month is not over yet. Its report arrives on the 1st.',
     );
-  const ok = await generateAndStore(
+  const result = await generateAndStoreDetailed(
     userId,
     c.env.DB,
     key,
@@ -114,6 +124,12 @@ monthlyReport.post('/generate', async (c) => {
       census: c.env.CENSUS_API_KEY,
     }),
   );
-  if (!ok) throw new AppError(502, 'INTERNAL', 'The summary could not be written. Try again.');
+  if (!result.ok)
+    throw new AppError(
+      502,
+      'INTERNAL',
+      `The summary could not be written. ${describeFailure(result.failure)}`,
+      { reason: result.failure.code, status: result.failure.status },
+    );
   return c.json({ ok: true as const });
 });
