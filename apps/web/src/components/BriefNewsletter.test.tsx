@@ -156,6 +156,7 @@ describe('MonthlyBrief', () => {
       'What would you trim first?',
     );
     expect(screen.getByTestId('report-since').textContent).toContain('Dining out held at');
+    fireEvent.click(screen.getByRole('button', { name: 'How this brief was made' }));
     expect(screen.getByTestId('report-sources').textContent).toContain('BLS CPI');
   });
 
@@ -221,6 +222,10 @@ describe('MonthlyBrief', () => {
         controls={{ keySet: true, writing: false, failed: false, onWrite, lifeNote: null }}
       />,
     );
+    // The run report is behind the header's info icon, not at the foot of the brief.
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How this brief was made' }));
+    expect(screen.getByTestId('run-report').textContent).toContain('Figures only');
     fireEvent.click(screen.getByRole('button', { name: 'Run again' }));
     expect(onWrite).toHaveBeenCalled();
   });

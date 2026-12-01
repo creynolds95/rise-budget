@@ -11,16 +11,18 @@ import {
   type ReportNarrative,
   type ReportSection,
 } from '@rise/shared/report';
-import { useContext, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { monthName } from '../lib/dates';
 import { formatCents } from '../lib/money';
 import { MonthlyReportBody } from './MonthlyReportBody';
+import { Icon } from './primitives/Icon';
 import { MoneyText } from './primitives/MoneyText';
+import { Sheet } from './primitives/Sheet';
 import {
   DeltaBars,
   DriftNote,
   LifeNote,
-  SourcesLine,
+  RunReport,
   Thumbs,
   VotingContext,
   pct,
@@ -46,14 +48,26 @@ export function BriefNewsletter({
 }) {
   const d = report.data;
   const month = report.month;
+  const [info, setInfo] = useState(false);
   const closing = n.question || n.calendar.length > 0;
   return (
     <VotingContext.Provider value={voting ?? null}>
       <div className="mt-4 space-y-4" data-testid="monthly-report">
-        <header className="rounded-card bg-banner p-5 text-banner-ink">
+        <header className="relative rounded-card bg-banner p-5 text-banner-ink">
           <p className="type-label text-banner-gold">Monthly Brief · {monthName(month, true)}</p>
           <p className="mt-1 font-serif text-3xl font-bold leading-tight">The Brief</p>
+          <button
+            type="button"
+            aria-label="How this brief was made"
+            onClick={() => setInfo(true)}
+            className="absolute right-1 top-1 flex size-11 items-center justify-center text-banner-gold"
+          >
+            <Icon name="info" size={20} />
+          </button>
         </header>
+        <Sheet open={info} title="Run report" onClose={() => setInfo(false)}>
+          <RunReport report={report} controls={controls} />
+        </Sheet>
 
         {d.drift && (
           <DriftNote
@@ -164,24 +178,6 @@ export function BriefNewsletter({
 
         {controls?.lifeNote && <LifeNote note={controls.lifeNote} />}
 
-        {controls?.keySet && (
-          <div className="space-y-2 pt-2">
-            <button
-              type="button"
-              disabled={controls.writing}
-              onClick={controls.onWrite}
-              className="min-h-11 w-full rounded-input bg-sage-600 type-body font-semibold text-surface disabled:opacity-60"
-            >
-              {controls.writing ? 'Writing…' : 'Run again'}
-            </button>
-            {controls.failed && (
-              <p role="alert" className="type-caption text-clay-text">
-                {controls.error || 'The summary could not be written. Try again.'}
-              </p>
-            )}
-          </div>
-        )}
-
         <details className="rounded-card bg-surface p-4 shadow-soft">
           <summary className="min-h-11 cursor-pointer type-body font-semibold">
             All the figures
@@ -195,8 +191,6 @@ export function BriefNewsletter({
             }}
           />
         </details>
-
-        {d.sources.length > 0 && <SourcesLine sources={d.sources} />}
       </div>
     </VotingContext.Provider>
   );

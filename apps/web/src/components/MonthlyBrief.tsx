@@ -1,5 +1,6 @@
 import { isBriefNarrative, type MonthlyReport } from '@rise/shared/report';
 import { BriefNewsletter } from './BriefNewsletter';
+import { generatedLabel } from './reportParts';
 import { MonthlyReportBody, type ReportControls, type ReportVoting } from './MonthlyReportBody';
 
 /**
@@ -36,18 +37,4 @@ export function MonthlyBrief({
       )}
     </>
   );
-}
-
-/** "Dec 1, 9:42 AM" in the owner's timezone; empty when there is no run time. */
-export function generatedLabel(iso: string | null, timeZone = 'America/Chicago'): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(d);
 }

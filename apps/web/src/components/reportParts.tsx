@@ -1,7 +1,8 @@
-import type { ReportCategory, ReportData, ReportSection } from '@rise/shared/report';
+import type { MonthlyReport, ReportCategory, ReportData, ReportSection } from '@rise/shared/report';
 import { createContext, useContext } from 'react';
 import { formatCents } from '../lib/money';
 import { monthName } from '../lib/dates';
+import { Button } from './primitives/Button';
 import { MoneyText } from './primitives/MoneyText';
 
 // Pieces the card layout and the newsletter layout of the Monthly Brief share.
@@ -221,5 +222,62 @@ export function LifeNote({ note }: { note: NonNullable<ReportControls['lifeNote'
         </button>
       </div>
     </section>
+  );
+}
+
+/** "Dec 1, 9:42 AM" in the owner's timezone; empty when there is no run time. */
+export function generatedLabel(iso: string | null, timeZone = 'America/Chicago'): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(d);
+}
+
+/**
+ * The run report: how the brief was made and when. Lives in the brief's info sheet and in
+ * Settings > Monthly Brief, never at the foot of the brief itself.
+ */
+export function RunReport({
+  report,
+  controls,
+}: {
+  report: Pick<MonthlyReport, 'month' | 'generatedAt' | 'model' | 'data'>;
+  controls?:
+    Pick<ReportControls, 'keySet' | 'writing' | 'failed' | 'error' | 'onWrite'> | undefined;
+}) {
+  const when = generatedLabel(report.generatedAt);
+  const written = report.model !== null && report.model !== 'none';
+  return (
+    <div className="space-y-3" data-testid="run-report">
+      <dl className="space-y-1 type-body">
+        <div className="flex justify-between gap-3">
+          <dt className="text-ink-muted">Status</dt>
+          <dd>{written ? 'Written' : 'Figures only'}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-ink-muted">Generated</dt>
+          <dd className="tabular-nums">{when || 'Not yet'}</dd>
+        </div>
+      </dl>
+      {report.data.sources.length > 0 && <SourcesLine sources={report.data.sources} />}
+      {controls?.keySet && (
+        <>
+          <Button disabled={controls.writing} onClick={controls.onWrite}>
+            {controls.writing ? 'Writing…' : 'Run again'}
+          </Button>
+          {controls.failed && (
+            <p role="alert" className="type-caption text-clay-text">
+              {controls.error || 'The summary could not be written. Try again.'}
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
