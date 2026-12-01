@@ -19,7 +19,6 @@ import { addMonths, monthName, shortDate } from '../lib/dates';
 import { useHeaderActions } from '../lib/headerActions';
 import { useIsDesktop } from '../lib/media';
 import { balanceIsZero, formatBalance, formatCents } from '../lib/money';
-import { SpendingSection } from '../components/SpendingSection';
 import { transitionClick } from '../lib/transition';
 
 import { isLowRemaining } from '../lib/lowRemaining';
@@ -219,15 +218,6 @@ export function Budget() {
             </Button>
           </div>
         )}
-
-        {/* The pace chart behind the Dashboard's Spending tab: this month against last. */}
-        <section className="gutter mt-10">
-          <SpendingSection
-            month={month}
-            spentCents={p.totals.spentCents}
-            elapsedDays={p.pace.elapsedDays}
-          />
-        </section>
 
         <Moves month={month} categories={categories.data} />
 
