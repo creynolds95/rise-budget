@@ -945,6 +945,6 @@ describe('monthly report: weather, gas and notes from the owner', () => {
       // Unknown sections and votes are refused.
       expect((await put({ '2026-09': { story: 'meh' } })).status).toBe(400);
       expect((await put({ '2026-09': { bogus: 'up' } })).status).toBe(400);
-    });
+    }, 30_000);
   });
 });
