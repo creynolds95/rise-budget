@@ -42,8 +42,8 @@ describe('SPEC §11 edge cases', () => {
       month({ periodId: '2026-12', categories: [chainCat({ categoryId: 'eat' })] }),
     ];
     expect(rollChain(chain(25_000))[2]?.carriedIn.get('eat')).toBe(5_000);
-    // $412.30 of Apple Card arrives in October after the fact: December moves with it.
-    expect(rollChain(chain(66_230))[2]?.carriedIn.get('eat')).toBe(-36_230);
+    // $412.30 of Apple Card arrives in October after the fact: December moves with it (whole dollars: $412.30 counts as $412).
+    expect(rollChain(chain(66_230))[2]?.carriedIn.get('eat')).toBe(-36_200);
   });
 
   it('#6 changing rollover policy applies to the whole chain', () => {

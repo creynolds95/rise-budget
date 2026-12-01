@@ -20,6 +20,19 @@ describe('computeCarryOut', () => {
 });
 
 describe('computeMonthEnd', () => {
+  it('carries at the whole-dollar level the pill shows, not the cent level', () => {
+    const carry = (planned: number, spent: number) =>
+      computeMonthEnd([cat({ categoryId: 'c', plannedCents: planned, spentCents: spent })])[0]
+        ?.carriedInCents;
+    expect(carry(200, 160)).toBe(0); // $2 plan, $1.60 spent: no hidden $0.40
+    expect(carry(200, 149)).toBe(100); // $1.49 rounds to $1
+    expect(carry(200, 150)).toBe(0); // $1.50 rounds up to $2
+    expect(carry(200, 250)).toBe(-100); // $2.50 -> $3, over by $1
+    expect(carry(200, 249)).toBe(0); // $2.49 -> $2
+    expect(carry(200, -40)).toBe(200); // $0.40 refund rounds to $0
+    expect(carry(200, -50)).toBe(300); // $0.50 refund rounds away from zero to $1
+    expect(carry(0, 40)).toBe(0);
+  });
   it('carries rollover categories only', () => {
     expect(
       computeMonthEnd([
