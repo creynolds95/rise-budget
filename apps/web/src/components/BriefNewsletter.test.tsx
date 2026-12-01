@@ -136,6 +136,15 @@ const report = (n: MonthlyReport['narrative']): MonthlyReport => ({
 });
 
 describe('MonthlyBrief', () => {
+  it('shows when it was generated, in Central time, and nothing when unknown', () => {
+    const { rerender } = render(
+      <MonthlyBrief report={{ ...report(narrative), generatedAt: '2026-12-01T15:42:00.000Z' }} />,
+    );
+    expect(screen.getByTestId('brief-generated').textContent).toBe('Generated Dec 1, 9:42 AM');
+    rerender(<MonthlyBrief report={report(narrative)} />);
+    expect(screen.queryByTestId('brief-generated')).toBeNull();
+  });
+
   it('draws the newsletter: a tag over each headline, a lead, a labelled point, the closing question', () => {
     render(<MonthlyBrief report={report(narrative)} />);
     expect(screen.getByRole('heading', { name: 'A cold November' })).toBeTruthy();
@@ -147,6 +156,7 @@ describe('MonthlyBrief', () => {
       'What would you trim first?',
     );
     expect(screen.getByTestId('report-since').textContent).toContain('Dining out held at');
+    fireEvent.click(screen.getByRole('button', { name: 'How this brief was made' }));
     expect(screen.getByTestId('report-sources').textContent).toContain('BLS CPI');
   });
 
@@ -212,6 +222,10 @@ describe('MonthlyBrief', () => {
         controls={{ keySet: true, writing: false, failed: false, onWrite, lifeNote: null }}
       />,
     );
+    // The run report is behind the header's info icon, not at the foot of the brief.
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How this brief was made' }));
+    expect(screen.getByTestId('run-report').textContent).toContain('Figures only');
     fireEvent.click(screen.getByRole('button', { name: 'Run again' }));
     expect(onWrite).toHaveBeenCalled();
   });

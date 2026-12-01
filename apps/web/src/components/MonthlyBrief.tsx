@@ -1,5 +1,6 @@
 import { isBriefNarrative, type MonthlyReport } from '@rise/shared/report';
 import { BriefNewsletter } from './BriefNewsletter';
+import { generatedLabel } from './reportParts';
 import { MonthlyReportBody, type ReportControls, type ReportVoting } from './MonthlyReportBody';
 
 /**
@@ -15,7 +16,7 @@ export function MonthlyBrief({
   controls?: ReportControls | undefined;
   voting?: ReportVoting | undefined;
 }) {
-  return isBriefNarrative(report.narrative) ? (
+  const body = isBriefNarrative(report.narrative) ? (
     <BriefNewsletter
       report={report}
       narrative={report.narrative}
@@ -24,5 +25,16 @@ export function MonthlyBrief({
     />
   ) : (
     <MonthlyReportBody report={report} controls={controls} voting={voting} />
+  );
+  const when = generatedLabel(report.generatedAt);
+  return (
+    <>
+      {body}
+      {when && (
+        <p className="mt-4 text-center type-caption text-ink-muted" data-testid="brief-generated">
+          Generated {when}
+        </p>
+      )}
+    </>
   );
 }

@@ -3,7 +3,14 @@ import { Button } from '../components/primitives/Button';
 import { Group } from '../components/primitives/Group';
 import { Icon } from '../components/primitives/Icon';
 import { addMonths, monthName } from '../lib/dates';
-import { useMe, useSetMonthlyReport, useToday } from '../lib/queries';
+import { RunReport } from '../components/reportParts';
+import {
+  useMe,
+  useMonthlyReport,
+  useSetMonthlyReport,
+  useToday,
+  useWriteMonthlySummary,
+} from '../lib/queries';
 
 /**
  * Everything the monthly report reads from the owner, in one place: who the household is, what
@@ -19,6 +26,7 @@ export function MonthlyReportSettings() {
   const kept = s.lifeNotes.filter((n) => n.status === 'kept');
   return (
     <div className="space-y-6">
+      <LastRun month={last} />
       <Group title="Your household">
         <Words
           id="report-profile"
@@ -171,5 +179,28 @@ function Zip({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** The last finished month's run report, with the owner's Run again. */
+function LastRun({ month }: { month: string }) {
+  const q = useMonthlyReport(month);
+  const write = useWriteMonthlySummary(month);
+  if (!q.data) return null;
+  return (
+    <Group title={`Last run · ${monthName(month, true)}`}>
+      <div className="py-3">
+        <RunReport
+          report={q.data.report}
+          controls={{
+            keySet: q.data.keySet,
+            writing: write.isPending,
+            failed: write.isError,
+            error: write.error instanceof Error ? write.error.message : '',
+            onWrite: () => write.mutate(month),
+          }}
+        />
+      </div>
+    </Group>
   );
 }
