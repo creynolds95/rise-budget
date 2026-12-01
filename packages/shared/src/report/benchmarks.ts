@@ -76,7 +76,7 @@ const MATCHERS: readonly [BenchmarkGroup, RegExp][] = [
   ['food-home', /grocer|supermarket|food at home/i],
   [
     'housing',
-    /mortgage|rent\b|property tax|home insurance|homeowner|utilit|electric|energy|gas bill|water|sewer|trash|internet|hoa|home (repair|maint)|furnish/i,
+    /mortgage|rent\b|property tax|home insurance|homeowner|utilit|electric|energy|gas bill|water|sewer|trash|internet|hoa|home (repair|maint|suppl)|household suppl|furnish/i,
   ],
   ['transportation', /auto|car |fuel|gasoline|gas station|transit|parking|vehicle|rideshare|toll/i],
   ['healthcare', /health|medical|dental|pharmac|doctor|vision|prescription/i],

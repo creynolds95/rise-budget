@@ -99,6 +99,7 @@ const data: MonthlyReport['data'] = {
   profile: '',
   priorities: '',
   lastMonthSaid: '',
+  plans: null,
   lastMonthFlags: [],
   sources: [{ name: 'BLS CPI', ok: true, asOf: '2026-10-01' }],
   drift: null,

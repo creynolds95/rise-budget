@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { NonRetryableError } from 'cloudflare:workflows';
+import { DebtPlan, RetirementPlan } from '@rise/shared/schemas';
 import { getReportRow } from '../src/db';
 import { briefJobId, briefJobState, ownsBriefJob, runBriefJob } from '../src/lib/briefJob';
 import {
@@ -345,6 +346,56 @@ describe('monthly report: the model call', () => {
       err('Error'),
     );
     expect(n).toMatchObject({ ok: false, failure: { code: 'network' } });
+  });
+
+  it('reads the Debt and Retirement plans against month-end balances, without account names', async () => {
+    const { u, api } = await seed();
+    const loan = (
+      await api('POST', '/accounts', { name: 'Zebra Mortgage Co', kind: 'loan', source: 'manual' })
+    ).json;
+    const k401 = (
+      await api('POST', '/accounts', { name: 'Zebra 401k', kind: 'investment', source: 'manual' })
+    ).json;
+    for (const [id, bal] of [
+      [loan.id, -30_000_000],
+      [k401.id, 5_000_000],
+    ] as const)
+      await env.DB.prepare(
+        `INSERT INTO balance_snapshot (id, user_id, account_id, as_of, balance_cents, source, created_at)
+         VALUES (?1, ?2, ?3, '2026-09-30', ?4, 'manual', 'x')`,
+      )
+        .bind(crypto.randomUUID(), u.userId, id, bal)
+        .run();
+    const opts = {
+      zip: '',
+      lifeNotes: [],
+      debtPlan: DebtPlan.parse({
+        loans: [
+          {
+            accountId: loan.id,
+            aprMilliPct: 6_000,
+            paymentCents: 250_000,
+            escrowCents: 30_000,
+            dueDay: 1,
+            group: 'mortgage',
+            appliedThrough: '2026-09',
+          },
+        ],
+      }),
+      retirementPlan: RetirementPlan.parse({
+        currentAge: 30,
+        goalAge: 65,
+        spendTargetCents: 400_000,
+        contributions: [{ accountId: k401.id, monthlyCents: 100_000 }],
+      }),
+    };
+    const data = await computeReportData(u.userId, env.DB, '2026-09', '2026-10-02', [], null, opts);
+    expect(data.plans?.mortgage).toMatchObject({ pitiCents: 250_000, owedCents: 30_000_000 });
+    expect(data.plans?.retirement).toMatchObject({ balanceCents: 5_000_000, yearsToGo: 35 });
+    const { f, sent } = fakeFetch();
+    await generateAndStore(u.userId, env.DB, 'k', '2026-09', '2026-10-02', [], f, opts);
+    expect(sent[0]).toContain('pitiUsd');
+    expect(sent[0]).not.toContain('Zebra');
   });
 
   it('survives the network failing outright', async () => {

@@ -309,6 +309,7 @@ const data: ReportData = {
   gas: null,
   outside: null,
   lifeNotes: [],
+  plans: null,
   profile: '',
   priorities: '',
   lastMonthSaid: '',

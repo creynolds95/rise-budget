@@ -371,6 +371,11 @@ function PeerTable({ d, peerGroup }: { d: ReportData; peerGroup: string }) {
     const g = benchmarkGroupOf(c.name);
     if (g) mine.set(g, (mine.get(g) ?? 0) + c.cents);
   }
+  // The survey counts a mortgage's interest, taxes and insurance as housing but not the principal
+  // paid down, so that part of the payment is left out of the household's housing line.
+  const principal = d.plans?.mortgage?.principalThisMonthCents ?? 0;
+  const noPrincipal = Math.min(principal, mine.get('housing') ?? 0);
+  if (noPrincipal > 0) mine.set('housing', (mine.get('housing') ?? 0) - noPrincipal);
   const rows = PEER_ROWS.flatMap((r) => {
     const you = mine.get(r.group) ?? 0;
     const theirs = peer?.[r.key] ?? null;
@@ -425,7 +430,7 @@ function PeerTable({ d, peerGroup }: { d: ReportData; peerGroup: string }) {
         {peer ? `Peers: ${peer.name}. ` : ''}
         Survey averages per household, BLS Consumer Expenditure Survey{' '}
         {peer ? peer.year : d.benchmarks.year}, divided by 12. Your own figures are this month's
-        categories.
+        categories{noPrincipal > 0 ? ', with mortgage principal left out of Housing' : ''}.
       </p>
     </div>
   );

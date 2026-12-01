@@ -23,6 +23,7 @@ import {
   isPrevSparse,
   monthReturnBp,
   parseNarrative,
+  planFacts,
   parseNarrativeDetailed,
   topMovers,
   BENCHMARK_YEAR,
@@ -35,7 +36,7 @@ import {
   type YearData,
 } from '@rise/shared/report';
 import { emergencyTargetCents, goalProgress, shareAccountBalance } from '@rise/shared/savings';
-import type { SavingsGoal, UserSettings } from '@rise/shared/schemas';
+import type { DebtPlan, RetirementPlan, SavingsGoal, UserSettings } from '@rise/shared/schemas';
 import {
   allocationsBetween,
   getReportRow,
@@ -95,6 +96,9 @@ export interface ReportOptions extends ContextOptions {
   retirement?: readonly { accountId: string; monthlyCents: number }[];
   /** Loan accounts by the plan's group, for the payoff rows. */
   loanGroups?: readonly { accountId: string; group: 'student' | 'mortgage' }[];
+  /** The saved Debt and Retirement plans, for rates, PITI, payoff dates and the on-track check. */
+  debtPlan?: DebtPlan | null;
+  retirementPlan?: RetirementPlan | null;
   /** The owner's own words about the household and its goals. */
   profile?: string;
   priorities?: string;
@@ -399,6 +403,18 @@ export async function computeReportData(
     return { name: g.name, savedCents, targetCents, pct: p.pct, monthsToGo: p.monthsToGo };
   });
 
+  // The saved plans read against month-end balances: no new queries, the snapshots are in hand.
+  const planData = planFacts({
+    debt: opts.debtPlan ?? null,
+    retirement: opts.retirementPlan ?? null,
+    month,
+    balances: new Map(
+      live.flatMap((a) => {
+        const b = balanceAt(byAccount.get(a.id) ?? [], monthEnd(month));
+        return b ? [[a.id, b.balanceCents] as const] : [];
+      }),
+    ),
+  });
   const last = await lastMonthSaid(userId, db, prev);
   return ReportData.parse({
     month,
@@ -439,6 +455,7 @@ export async function computeReportData(
     outside,
     sources,
     lifeNotes: [...opts.lifeNotes],
+    plans: planData,
     profile: opts.profile ?? '',
     priorities: opts.priorities ?? '',
     lastMonthSaid: last.said,
@@ -807,6 +824,8 @@ export function contextOptions(
         ...settings.follow.rules.map((r) => r.accountId),
       ]),
     ],
+    debtPlan: settings.debt ?? null,
+    retirementPlan: settings.retirement ?? null,
     profile: settings.monthlyReport.profile,
     priorities: settings.monthlyReport.priorities,
     retirement: settings.retirement?.contributions ?? [],
