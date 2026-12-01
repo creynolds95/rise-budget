@@ -156,9 +156,12 @@ export const COMING_UP_DAYS = 14;
 export const COMING_UP_CAP = 3;
 
 /**
- * The bills (money out) due in the next `days` days, soonest first, at most `limit`. Ended
- * series, paychecks and dates already past are left out: a past date has no proof of payment
- * here, so it is not listed as upcoming.
+ * The bills and paychecks due in the next `days` days, soonest first, at most `limit`. Ended
+ * series and dates already past are left out: a past date has no proof of payment here, so it
+ * is not listed as upcoming.
+ *
+ * A recurring series stores money out as positive and money in as negative. `cents` is flipped
+ * to the way it reads on screen: a bill is negative, a paycheck positive.
  */
 export function upcomingBills(
   series: readonly Pick<
@@ -173,10 +176,10 @@ export function upcomingBills(
     .flatMap((s) =>
       s.status !== 'ended' &&
       s.nextExpectedDate &&
-      s.expectedAmountCents < 0 &&
+      s.expectedAmountCents !== 0 &&
       s.nextExpectedDate >= today &&
       daysBetween(today, s.nextExpectedDate) <= days
-        ? [{ id: s.id, date: s.nextExpectedDate, cents: s.expectedAmountCents }]
+        ? [{ id: s.id, date: s.nextExpectedDate, cents: -s.expectedAmountCents }]
         : [],
     )
     .sort((a, b) => a.date.localeCompare(b.date) || a.cents - b.cents)

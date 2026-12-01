@@ -152,7 +152,7 @@ function ReviewBar({ to, text }: { to: string; text: ReactNode }) {
   );
 }
 
-/** The next few bills due, shown while nothing is over budget: the quiet start of a month. */
+/** The next few bills and paychecks due, shown while nothing is over budget: the quiet start of a month. */
 function ComingUp({
   items,
 }: {
@@ -175,7 +175,7 @@ function ComingUp({
               {i.name}
               <span className="ml-2 type-caption text-ink-faint">{shortDate(i.date)}</span>
             </span>
-            <MoneyText cents={i.cents} whole />
+            <MoneyText cents={i.cents} whole tone={i.cents > 0 ? 'in' : 'over'} sign="never" />
           </div>
         ))}
       </Link>
