@@ -64,7 +64,7 @@ function useScrollerHeight(): number | undefined {
 }
 
 const card = 'rounded-card bg-surface shadow-soft';
-const title = 'type-label text-ink-muted';
+const title = 'type-label font-semibold text-ink-muted';
 
 /** A small title above its tile. */
 function Block({
@@ -214,7 +214,7 @@ function Accounts({ cap }: { cap: number }) {
         <button
           type="button"
           onClick={() => setPicking(true)}
-          className="-mr-2 min-h-6 px-2 type-label text-ink-muted active:text-ink"
+          className="-mr-2 min-h-6 px-2 type-label font-semibold text-ink-muted active:text-ink"
         >
           Edit
         </button>
