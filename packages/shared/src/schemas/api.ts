@@ -98,6 +98,16 @@ export const PatchSettingsBody = z.object({
         .string()
         .regex(/^(\d{5})?$/)
         .optional(),
+      /** Filled in by the server when the ZIP is saved; whatever a client sends is replaced. */
+      place: z
+        .object({
+          zip: z.string().regex(/^\d{5}$/),
+          lat: z.string().max(20),
+          lon: z.string().max(20),
+          state: z.string().regex(/^[A-Z]{2}$/),
+        })
+        .nullable()
+        .optional(),
       lifeNotes: z.array(LifeNote).max(12).optional(),
       profile: z.string().max(400).optional(),
       priorities: z.string().max(300).optional(),

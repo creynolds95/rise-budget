@@ -397,6 +397,16 @@ export const UserSettings = z.object({
         .string()
         .regex(/^(\d{5})?$/)
         .default(''),
+      /** The ZIP's coordinates and state, looked up once when the ZIP is saved. */
+      place: z
+        .object({
+          zip: z.string().regex(/^\d{5}$/),
+          lat: z.string().max(20),
+          lon: z.string().max(20),
+          state: z.string().regex(/^[A-Z]{2}$/),
+        })
+        .nullable()
+        .default(null),
       /** Facts the owner confirmed or dismissed from past reports, newest last. */
       lifeNotes: z.array(LifeNote).max(12).default([]),
       /** The owner's own words about the household, read by the report every month. */
@@ -406,7 +416,7 @@ export const UserSettings = z.object({
       /** Thumbs up or down per brief section, one vote per section per month. */
       votes: ReportVotes.default({}),
     })
-    .default({ zip: '', lifeNotes: [], profile: '', priorities: '', votes: {} }),
+    .default({ zip: '', place: null, lifeNotes: [], profile: '', priorities: '', votes: {} }),
   splash: SplashSettings.default(SPLASH_DEFAULTS),
 });
 export type UserSettings = z.infer<typeof UserSettings>;

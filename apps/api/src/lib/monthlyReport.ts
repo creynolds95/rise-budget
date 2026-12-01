@@ -25,8 +25,12 @@ import {
   parseNarrative,
   topMovers,
   BENCHMARK_YEAR,
+  figuresDrift,
+  householdFacts,
+  ReportOutside,
   type RawCategory,
   type ReportNarrative,
+  type ReportSource,
 } from '@rise/shared/report';
 import { emergencyTargetCents, goalProgress, shareAccountBalance } from '@rise/shared/savings';
 import type { SavingsGoal, UserSettings } from '@rise/shared/schemas';
@@ -45,8 +49,8 @@ import {
   saveReportRow,
   type UserId,
 } from '../db';
-import { fetchContext, type ContextOptions } from './reportContext';
-import { fetchSp500, parseYahoo, type IndexPoint } from './sp500';
+import { fetchContext, fetchPeers, type ContextOptions } from './reportContext';
+import { FETCH_TIMEOUT_MS, fetchSp500, parseYahoo, type IndexPoint } from './sp500';
 
 /**
  * The monthly report (SPEC §12.6). `computeReportData` is plain SQL and arithmetic and always
@@ -66,7 +70,11 @@ async function fetchBonds(
     const p2 = Math.floor(Date.parse(`${to}T00:00:00Z`) / 1000) + 86_400;
     const res = await fetcher(
       `https://query1.finance.yahoo.com/v8/finance/chart/AGG?period1=${p1}&period2=${p2}&interval=1d`,
-      { headers: { 'user-agent': 'Mozilla/5.0' }, cf: { cacheTtl: 3600, cacheEverything: true } },
+      {
+        headers: { 'user-agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        cf: { cacheTtlByStatus: { '200-299': 3600, '400-599': 0 }, cacheEverything: true },
+      },
     );
     if (!res.ok) return null;
     const pts = parseYahoo(await res.json());
@@ -209,6 +217,47 @@ export async function computeReportData(
   const spentCents = sum(curRows);
   const incomeCents = incomeOf(month);
   const netCents = incomeCents - spentCents;
+
+  // Peer spending (Consumer Expenditure Survey) needs the household's own spending to pick the
+  // nearest income band, so it runs once that is known. Only the series ids leave.
+  const hasChildren = householdFacts(
+    [],
+    cats.map((c) => c.name),
+  ).some((f) => ['children', 'childcare costs'].includes(f));
+  const peers =
+    fetcher && opts.fredKey
+      ? await fetchPeers(hasChildren, spentCents * 12, today, opts.fredKey, fetcher)
+      : null;
+  const outside =
+    ext?.outside || peers?.length
+      ? { ...(ext?.outside ?? ReportOutside.parse({})), peers: peers ?? [] }
+      : null;
+  const sources: ReportSource[] = [
+    ...(ext?.sources ?? []),
+    ...(fetcher && opts.fredKey
+      ? [
+          {
+            name: 'Peer spending (Consumer Expenditure Survey)',
+            ok: Boolean(peers?.length),
+            asOf: peers?.length ? `${Math.max(...(peers ?? []).map((g) => g.year))}-01-01` : null,
+          },
+        ]
+      : []),
+    ...(fetcher
+      ? [
+          {
+            name: 'Stock index (S&P 500)',
+            ok: Boolean(sp),
+            asOf: sp ? (sp[sp.length - 1]?.date ?? null) : null,
+          },
+          {
+            name: 'Bond index (AGG)',
+            ok: Boolean(bonds),
+            asOf: bonds ? (bonds[bonds.length - 1]?.date ?? null) : null,
+          },
+        ]
+      : []),
+  ];
 
   // Net worth, by kind of account. Accounts whose first balance is after the start are left
   // out of the bridge: an account appearing is not a gain.
@@ -384,7 +433,8 @@ export async function computeReportData(
     yoy: yoyNotes(curRows, lyRows),
     weather: ext?.weather ?? null,
     gas: ext?.gas ?? null,
-    outside: ext?.outside ?? null,
+    outside,
+    sources,
     lifeNotes: [...opts.lifeNotes],
     profile: opts.profile ?? '',
     priorities: opts.priorities ?? '',
@@ -462,6 +512,10 @@ export async function generateNarrative(
   fetcher: typeof fetch = fetch,
 ): Promise<ModelResult | null> {
   const prompt = buildReportPrompt(data, formatUsd);
+  // A blank top story is worse than a stray cut sentence, so an answer that kept a summary
+  // always beats one that did not; the page's plain bullets cover a summary that is still empty.
+  const score = (r: { narrative: ReportNarrative; dropped: number }) =>
+    r.dropped + (r.narrative.summary ? 0 : 1_000);
   let best: (ModelResult & { dropped: number }) | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await askModel(apiKey, prompt, fetcher);
@@ -469,9 +523,9 @@ export async function generateNarrative(
     const g = groundNarrative(r.narrative, prompt);
     // Nothing was flagged last month, so there is nothing to follow up on.
     if (data.lastMonthFlags.length === 0) g.narrative.followUp = '';
-    if (!best || g.dropped < best.dropped)
-      best = { ...r, narrative: g.narrative, dropped: g.dropped };
-    if (g.dropped === 0) break;
+    const cand = { ...r, narrative: g.narrative, dropped: g.dropped };
+    if (!best || score(cand) < score(best)) best = cand;
+    if (score(best) === 0) break;
   }
   return (
     best && {
@@ -543,7 +597,12 @@ export async function runMonthlyReportCron(
   if (window === 'first' ? day !== 1 : day < 2 || day > 3) return 'skipped';
   const today = now.toISOString().slice(0, 10);
   const month = addPeriods(today.slice(0, 7), -1);
-  if (await getReportRow(userId, db, month)) return 'skipped';
+  if (await getReportRow(userId, db, month)) {
+    // Night 3: card purchases have settled by now; flag the report if its month moved.
+    if (window === 'retry' && day === 3)
+      await flagFigureDrift(userId, db, month, today, goals, opts);
+    return 'skipped';
+  }
   // The report reads whatever is stored, so wait for a sync that ran after the month ended: the
   // next hourly tick tries again, and the nightly retry on the 2nd is the backstop.
   if (opts.syncedSince && !(await hadSyncRunSince(userId, db, opts.syncedSince, '')))
@@ -553,6 +612,44 @@ export async function runMonthlyReportCron(
   if (apiKey && !r && day < 3) return 'failed';
   await storeReport(userId, db, month, data, r);
   return apiKey && !r ? 'failed' : 'done';
+}
+
+/**
+ * The 3rd's check: have late postings (card purchases that settle into the month) moved the
+ * month's figures since the report was written? If so the stored report gets a flag and nothing
+ * else: its figures and words stay as written, and the owner decides whether to run it again.
+ * Reads only; the one write is the same upsert the report itself uses. Returns whether it flagged.
+ */
+export async function flagFigureDrift(
+  userId: UserId,
+  db: D1Database,
+  month: string,
+  today: string,
+  goals: readonly SavingsGoal[],
+  opts: ReportOptions = NO_OPTS,
+): Promise<boolean> {
+  const row = await getReportRow(userId, db, month);
+  if (!row) return false;
+  const stored = ReportData.safeParse(JSON.parse(row.data_json));
+  if (!stored.success || stored.data.drift) return false;
+  // No outside calls: only the owner's own figures are compared.
+  const fresh = await computeReportData(userId, db, month, today, goals, null, opts);
+  const moved = figuresDrift(stored.data.cash, fresh.cash);
+  if (!moved) return false;
+  const data: ReportData = {
+    ...stored.data,
+    drift: { checkedAt: new Date().toISOString(), ...moved },
+  };
+  await saveReportRow(userId, db, {
+    periodId: month,
+    generatedAt: row.generated_at,
+    model: row.model,
+    dataJson: JSON.stringify(data),
+    narrativeJson: row.narrative_json,
+    inputTokens: row.input_tokens,
+    outputTokens: row.output_tokens,
+  });
+  return true;
 }
 
 /** The report's options from the owner's settings and the deployment's keys. */
@@ -567,6 +664,7 @@ export function contextOptions(
 ): ReportOptions {
   return {
     zip: settings.monthlyReport.zip,
+    place: settings.monthlyReport.place,
     eiaKey: keys.eia,
     fredKey: keys.fred,
     blsKey: keys.bls,

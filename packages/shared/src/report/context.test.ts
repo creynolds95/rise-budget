@@ -114,6 +114,7 @@ describe('tidyNarrative', () => {
       lookAhead: '',
       flags: [],
       followUp: '',
+      peerGroup: '',
       lifeNote: '',
     };
     expect(tidyNarrative(n).chips.map((c) => c.text)).toEqual(['Heating season', 'Gas $3.01']);
@@ -157,6 +158,7 @@ describe('grounding', () => {
       lookAhead: '',
       flags: [],
       followUp: '',
+      peerGroup: '',
       lifeNote: 'Income was $5.',
     };
     const g = groundNarrative(n, input);

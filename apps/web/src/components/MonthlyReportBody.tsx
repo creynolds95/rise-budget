@@ -53,16 +53,23 @@ export function MonthlyReportBody({
   const d = report.data;
   const n = report.narrative;
   // The written summary when there is one, else a few plain lines from the figures.
-  const lines = n
-    ? n.summary
-      ? [n.summary]
-      : []
+  // A summary the number check emptied falls back to the same plain lines as no summary at all:
+  // the top of the page is never blank.
+  const lines = n?.summary
+    ? [n.summary]
     : fallbackHeadlines(d, (c) => formatCents(c, { whole: true }));
   const empty = d.cash.incomeCents === 0 && d.cash.spentCents === 0;
 
   return (
     <VotingContext.Provider value={voting ?? null}>
       <div className="mt-4 space-y-4" data-testid="monthly-report">
+        {d.drift && (
+          <DriftNote
+            drift={d.drift}
+            month={month}
+            {...(controls?.keySet ? { onRun: controls.onWrite, running: controls.writing } : {})}
+          />
+        )}
         <Headline d={d} n={n} lines={lines} />
         {n?.followUp && (
           <Card title="Since last month" text={n.followUp} section="followUp">
@@ -155,8 +162,71 @@ export function MonthlyReportBody({
             )}
           </div>
         )}
+
+        {d.sources.length > 0 && <SourcesLine sources={d.sources} />}
       </div>
     </VotingContext.Provider>
+  );
+}
+
+/**
+ * Late postings (card purchases that settle into the month) moved the figures after this was
+ * written. The report is left exactly as it was; running it again is the owner's call.
+ */
+function DriftNote({
+  drift,
+  month,
+  onRun,
+  running,
+}: {
+  drift: NonNullable<ReportData['drift']>;
+  month: string;
+  onRun?: (() => void) | undefined;
+  running?: boolean | undefined;
+}) {
+  const moved = drift.spentCents !== 0 ? 'Spending' : 'Income';
+  const cents = drift.spentCents !== 0 ? drift.spentCents : drift.incomeCents;
+  return (
+    <section
+      className="rounded-card bg-gold-100 p-4 type-body text-ink"
+      role="status"
+      data-testid="report-drift"
+    >
+      <p>
+        Figures changed since this was written: {moved.toLowerCase()} for {monthName(month, false)}{' '}
+        is now {formatCents(Math.abs(cents), { whole: true })} {cents > 0 ? 'higher' : 'lower'},
+        from late postings. Run again?
+      </p>
+      {onRun && (
+        <button
+          type="button"
+          disabled={running}
+          onClick={onRun}
+          className="mt-3 min-h-11 rounded-input bg-sage-600 px-4 type-body font-semibold text-surface disabled:opacity-60"
+        >
+          {running ? 'Writing…' : 'Run again'}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Where the outside figures came from and how fresh they are; a source that failed says so. */
+function SourcesLine({ sources }: { sources: ReportData['sources'] }) {
+  return (
+    <p className="type-caption text-ink-muted" data-testid="report-sources">
+      Sources:{' '}
+      {sources
+        .map((s) =>
+          s.ok
+            ? s.asOf
+              ? `${s.name}, as of ${monthName(s.asOf.slice(0, 7), true)}`
+              : s.name
+            : `${s.name}, missing`,
+        )
+        .join('; ')}
+      .
+    </p>
   );
 }
 
@@ -260,7 +330,7 @@ function Headline({ d, n, lines }: { d: ReportData; n: ReportNarrative | null; l
       {lines.length > 0 && (
         <div className="mb-4 space-y-1.5" data-testid="report-summary">
           {lines.map((h) => (
-            <p key={h} className={n ? 'type-body font-semibold' : 'type-body'}>
+            <p key={h} className={n?.summary ? 'type-body font-semibold' : 'type-body'}>
               {h}
             </p>
           ))}
@@ -296,6 +366,11 @@ function Headline({ d, n, lines }: { d: ReportData; n: ReportNarrative | null; l
         </ul>
       )}
       {n?.seasonal && <p className="mt-3 type-caption text-ink-muted">{n.seasonal}</p>}
+      {n?.peerGroup && (
+        <p className="mt-3 type-caption text-ink-muted" data-testid="report-peer-group">
+          Compared with: {n.peerGroup} (survey averages, not matched households).
+        </p>
+      )}
     </section>
   );
 }
