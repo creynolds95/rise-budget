@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LifeNote } from '../report/context';
+import { LifeNote, ReportVotes } from '../report/context';
 import { Cents, Id, IsoDate, IsoDateTime, PeriodId } from './primitives';
 import {
   AccountKind,
@@ -416,8 +416,10 @@ export const UserSettings = z.object({
       profile: z.string().max(400).default(''),
       /** Household goals in general terms, in the owner's words. */
       priorities: z.string().max(300).default(''),
+      /** Thumbs up or down per brief section, one vote per section per month. */
+      votes: ReportVotes.default({}),
     })
-    .default({ zip: '', place: null, lifeNotes: [], profile: '', priorities: '' }),
+    .default({ zip: '', place: null, lifeNotes: [], profile: '', priorities: '', votes: {} }),
   splash: SplashSettings.default(SPLASH_DEFAULTS),
 });
 export type UserSettings = z.infer<typeof UserSettings>;

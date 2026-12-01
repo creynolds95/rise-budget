@@ -857,6 +857,18 @@ insight, never advice. The figures always work; the written summary is optional.
   any other number is dropped; if anything was dropped it asks once more and keeps the cleaner
   answer. Only aggregates are sent: category names, totals, weather and gas figures, index
   returns, goal names and progress, never merchants, descriptions, account names or numbers.
+- **Follow-through**: the note keeps up to three short `flags` (items it flagged or asked the
+  owner about) inside its stored narrative. The next report gets last month's flags as input
+  (`lastMonthFlagged`) and may write one `followUp` line on how they turned out, from that
+  month's figures only. No flags, no stored report or an older one without them: the line is
+  skipped, and the code blanks it even if the model writes one. It goes through the same
+  number check as every other sentence.
+- **Section thumbs**: each written section (story, since last month, movers, plan, year ago,
+  saving, net worth, typical households, goals, next month) has an up and a down thumb. One
+  vote per section per month, stored in `settings.monthlyReport.votes` (newest 24 months),
+  tapping the chosen thumb again clears it. The connector's `review_activity` returns the
+  totals and the month-by-month votes as `briefFeedback`, for tuning the prompt. The votes
+  never reach the model.
 - **Life notes**: when something unique shows up (income moved 10% or more, a major category
   30% or more, with no seasonal or price explanation), the note may propose one factual sentence.
   The owner keeps or dismisses it after the report; kept notes (`monthlyReport.lifeNotes`, at

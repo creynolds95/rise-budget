@@ -225,6 +225,8 @@ describe('narrative', () => {
     goals: 'g',
     whatsNew: 'k',
     lookAhead: '',
+    flags: [],
+    followUp: '',
     peerGroup: '',
     lifeNote: '',
   };
@@ -306,6 +308,7 @@ const data: ReportData = {
   profile: '',
   priorities: '',
   lastMonthSaid: '',
+  lastMonthFlags: [],
   sources: [],
   drift: null,
 };
@@ -413,6 +416,8 @@ describe('prompt and fallback', () => {
         goals: '',
         whatsNew: '',
         lookAhead: '',
+        flags: [],
+        followUp: '',
         lifeNote: '',
       };
       const named = (peerGroup: string) =>
@@ -443,6 +448,8 @@ describe('prompt and fallback', () => {
           goals: '',
           whatsNew: '',
           lookAhead: '',
+          flags: [],
+          followUp: '',
           peerGroup: '',
           lifeNote: '',
         }),
