@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { mulDiv } from '../budget/money';
 import { BENCHMARKS, BENCHMARK_GROUPS, BENCHMARK_LABEL, benchmarkGroupOf } from './benchmarks';
 import type { BenchmarkGroup } from './benchmarks';
-import { ReportBudget, ReportProgress, ReportSavings, ReportSplit } from './plan';
+import {
+  budgetPicture,
+  householdFacts,
+  ReportBudget,
+  ReportProgress,
+  ReportSavings,
+  ReportSplit,
+} from './plan';
+import { SAVINGS_BENCHMARK } from './benchmarks';
 import {
   REPORT_CONFIG,
   ReportGas,
@@ -158,7 +166,7 @@ export const ReportNarrative = z.object({
   yoy: z.string().max(300),
   benchmarks: z.string().max(300),
   netWorth: z.string().max(300),
-  savings: z.string().max(300),
+  savings: z.string().max(420),
   goals: z.string().max(300),
   whatsNew: z.string().max(260),
   /** A fact the owner may want kept for later months; empty when nothing unique showed up. */
@@ -422,7 +430,7 @@ yoy: only the notable differences against the same month last year (new, gone, o
 seasonal: holidays, school terms, annual bills or seasons that fit this month's dates and the categories. Only when the data supports it.
 benchmarks: only categories listed in benchmarks.rows, which already are the unusual ones. Neutral, never a verdict. One sentence, no percent pairs.
 netWorth: the bridge splits the change by kind of account: investments (contributions, market), loans paid, savings accounts, cash (checking and cards: income less everything that left), home and other assets. Explain the biggest piece in words and say whether the trend over recent months is up or down. Do not restate the totals. When contributionsTracked is false, deposits into investments are not recorded separately, so say the market figure includes any deposits. Use index returns only when present.
-savings: the savings rate, its recent average, loan principal paid and retirement contributions. Say whether the rate is above or below its recent average and what moved it. When basis is "categories" or retirementEstimated is true, say it is approximate. Never restate the plain totals.
+savings: the savings rate, its recent average, loan principal paid and retirement contributions. Say whether the rate is above or below its recent average and what moved it. Then one or two short sentences of context from savings.context, thinking through the budget as a whole: where the rate sits against the goal (goalPct) and the US average (usAveragePct, with usAverageAsOf), quoting those strings exactly, and read it against savings.household when it is not empty, such as a mortgage, student loans, children or childcare, and against shareOfIncome (how much of income spending, debt payments, housing and childcare claim), saying whether the rate looks strong or stretched given what the fixed costs leave. Use only shares that are present. Warm and plain, never a verdict or advice; the US figure is a share of after-tax income, so call it a rough comparison. Leave out household facts you were not given. When basis is "categories" or retirementEstimated is true, say it is approximate. Never restate the plain totals.
 goals, whatsNew: only when there is something to say. whatsNew lists features shipped this month: say they are new, never give a date.
 If prevSparse is true, last month has far fewer transactions: say the comparison is rough rather than presenting swings as real.
 Overspending is a debt carried forward, not a failure. No scolding, no alarm, no advice, no "consider" or "should". Transfers and card payments are already excluded; do not mention them. Never mention merchants, account names or account numbers.
@@ -615,6 +623,17 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
       }),
       retirementEstimated: sv.retirementEstimated,
       basis: sv.basis,
+      context: {
+        goalPct: formatPct(SAVINGS_BENCHMARK.goalBp),
+        usAveragePct: formatPct(SAVINGS_BENCHMARK.usAverageBp),
+        usAverageAsOf: SAVINGS_BENCHMARK.usAverageAsOf,
+        household: householdFacts(
+          pr?.debt ?? [],
+          d.categories.map((c) => c.name),
+        ),
+        // Shares of income the budget's bills claim, so the rate is read against the whole budget.
+        shareOfIncome: view(budgetPicture(d.cash.incomeCents, d.split, d.categories)),
+      },
     },
     progress: pr && {
       debt: pr.debt.map(view),
@@ -650,7 +669,7 @@ export function parseNarrative(text: string): ReportNarrative | null {
       ['yoy', 300],
       ['benchmarks', 300],
       ['netWorth', 300],
-      ['savings', 300],
+      ['savings', 420],
       ['goals', 300],
       ['whatsNew', 260],
       ['lifeNote', 160],

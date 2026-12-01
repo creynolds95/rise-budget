@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { mulDiv } from '../budget/money';
+import { benchmarkGroupOf } from './benchmarks';
 
 /**
  * Savings, debt payoff and budget context for the monthly report (SPEC §12.6). Pure.
@@ -127,5 +128,54 @@ export function compareBudget(
     plannedCents: real.reduce((n, r) => n + r.plannedCents, 0),
     spentCents: real.reduce((n, r) => n + r.spentCents, 0),
     over,
+  };
+}
+
+/**
+ * Plain facts about the household's situation, from loan kinds still owed and category names,
+ * so the savings rate can be read in context. No amounts, names or places: just kinds.
+ */
+export function householdFacts(
+  debt: readonly { label: string; owedCents: number }[],
+  categoryNames: readonly string[],
+): string[] {
+  const owes = (re: RegExp) => debt.some((d) => d.owedCents > 0 && re.test(d.label));
+  const has = (re: RegExp) => categoryNames.some((n) => re.test(n));
+  const out: string[] = [];
+  if (owes(/mortgage/i)) out.push('a mortgage');
+  if (owes(/student/i)) out.push('student loans');
+  if (has(/day\s?care|child\s?care|preschool|nanny|babysit/i)) out.push('childcare costs');
+  else if (has(/\bkids?\b|\bchild(ren)?\b|\bbaby\b|diaper/i)) out.push('children');
+  return out;
+}
+
+const CHILDCARE = /day\s?care|child\s?care|preschool|nanny|babysit/i;
+
+/**
+ * How the month's income was claimed, as shares of income in basis points, so the savings rate
+ * can be read against the whole budget: what is left to save after the bills that do not flex.
+ * Null shares when there is no income.
+ */
+export function budgetPicture(
+  incomeCents: number,
+  split: Pick<ReportSplit, 'spendingCents' | 'debtPaymentCents'>,
+  categories: readonly { name: string; cents: number }[],
+): {
+  spendingBp: number | null;
+  debtPaymentsBp: number | null;
+  housingBp: number | null;
+  childcareBp: number | null;
+} {
+  const share = (cents: number) => rateBp(cents, incomeCents);
+  const sum = (f: (name: string) => boolean) =>
+    categories.reduce((n, c) => (f(c.name) ? n + c.cents : n), 0);
+  const childcare = sum((n) => CHILDCARE.test(n));
+  return {
+    spendingBp: share(split.spendingCents),
+    debtPaymentsBp: share(split.debtPaymentCents),
+    housingBp: share(
+      sum((n) => benchmarkGroupOf(n) === 'housing' && classifyCategory(n) !== 'debt'),
+    ),
+    childcareBp: childcare > 0 ? share(childcare) : null,
   };
 }

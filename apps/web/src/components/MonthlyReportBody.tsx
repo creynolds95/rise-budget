@@ -5,6 +5,8 @@ import {
   type ReportCategory,
   type ReportData,
   type ReportNarrative,
+  formatPct,
+  SAVINGS_BENCHMARK,
 } from '@rise/shared/report';
 import { useState, type ReactNode } from 'react';
 import { formatCents } from '../lib/money';
@@ -565,6 +567,19 @@ function SavingsBlock({ s, p }: { s: ReportData['savings']; p: ReportData['progr
             Savings rate: the share of income that went to savings, loan principal and retirement.
             {s.basis === 'categories' && ' Estimated from category names.'}
           </p>
+          <div className="mt-3">
+            <FillBar
+              filledCents={Math.max(0, s.rateBp)}
+              targetCents={Math.max(2 * SAVINGS_BENCHMARK.goalBp, s.rateBp)}
+              markCents={SAVINGS_BENCHMARK.goalBp}
+              tick={null}
+              thin
+            />
+            <p className="mt-2 type-caption text-ink-muted">
+              Goal {formatPct(SAVINGS_BENCHMARK.goalBp)} · US average{' '}
+              {formatPct(SAVINGS_BENCHMARK.usAverageBp)}
+            </p>
+          </div>
         </div>
       )}
       {s && (
