@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { b64urlEncode } from '../src/lib/crypto';
-import { runPush } from '../src/lib/push';
+import { notifyBriefReady, runPush } from '../src/lib/push';
 import { refreshRecurring } from '../src/lib/recurring';
+import { saveReportRow } from '../src/db';
 import { call, signedInUser } from './helpers/http';
 
 /** A made-up device: a real P-256 key so the payload can be encrypted to it. */
@@ -279,5 +280,76 @@ describe('push notifications (SPEC §8.2)', () => {
     });
     expect(await runPush(s.userId, env.DB, NOW)).toEqual({ sent: 2, notices: 2 });
     expect(await runPush(s.userId, env.DB, NOW)).toEqual({ sent: 0, notices: 0 });
+  });
+});
+
+describe('Monthly Brief ready push', () => {
+  const store = (userId: string, narrative: unknown) =>
+    saveReportRow(userId as never, env.DB, {
+      periodId: '2026-09',
+      generatedAt: '2026-10-01T14:00:00Z',
+      model: narrative ? 'claude-haiku-5-5' : 'none',
+      dataJson: '{}',
+      narrativeJson: JSON.stringify(narrative),
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+  const story = {
+    summary: 'A steady month, with groceries up. Savings held.',
+    chips: [],
+    seasonal: '',
+    movers: '',
+    budget: '',
+    yoy: '',
+    benchmarks: '',
+    netWorth: '',
+    savings: '',
+    goals: '',
+    whatsNew: '',
+    lookAhead: '',
+    lifeNote: '',
+  };
+
+  async function subscribed() {
+    const s = await setup();
+    await s.api('POST', '/push/subscriptions', await device());
+    return s;
+  }
+
+  it('sends the month and the opening sentence to every device', async () => {
+    const s = await subscribed();
+    await store(s.userId, story);
+    const service = pushService();
+    expect(await notifyBriefReady(s.userId, env.DB, '2026-09', NOW)).toBe(1);
+    expect(service).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet for a figures-only brief', async () => {
+    const s = await subscribed();
+    await store(s.userId, null);
+    const service = pushService();
+    expect(await notifyBriefReady(s.userId, env.DB, '2026-09', NOW)).toBe(0);
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet when the Alerts switch or the push switch is off', async () => {
+    const s = await subscribed();
+    await store(s.userId, story);
+    const service = pushService();
+    await s.api('PATCH', '/me/settings', { push: { monthlyReport: false } });
+    expect(await notifyBriefReady(s.userId, env.DB, '2026-09', NOW)).toBe(0);
+    await s.api('PATCH', '/me/settings', { push: { monthlyReport: true } });
+    const me = (await s.api('GET', '/me')).json;
+    await s.api('PATCH', '/me/settings', {
+      alerts: { ...me.settings.alerts, monthlyReport: false },
+    });
+    expect(await notifyBriefReady(s.userId, env.DB, '2026-09', NOW)).toBe(0);
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it('does nothing with no device signed up', async () => {
+    const s = await setup();
+    await store(s.userId, story);
+    expect(await notifyBriefReady(s.userId, env.DB, '2026-09', NOW)).toBe(0);
   });
 });

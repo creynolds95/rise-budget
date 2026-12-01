@@ -36,7 +36,8 @@ import type { Env } from './env';
 import { HOUSEKEEPING_CRON, isMonthlyReportTick, runHousekeeping } from './backup/run';
 import { applyFollows } from './lib/follow';
 import { applyLoanPayments } from './lib/loanPayments';
-import { runPush } from './lib/push';
+import { notifyBriefReady, runPush } from './lib/push';
+import { addPeriods } from '@rise/shared/budget';
 import { DEEP_OVERLAP_DAYS, OVERLAP_DAYS, runSync } from './sync/run';
 import { SYNC_CRON, syncSlot } from './sync/schedule';
 import { sourceFromEnv } from './sync/source';
@@ -251,6 +252,13 @@ async function monthlyReportStep(
   );
   if (result === 'waiting') log({ job: 'monthly-report', ok: true, waiting: 'no sync yet' });
   else if (result !== 'skipped') log({ job: 'monthly-report', ok: result === 'done', window });
+  // Told once, by the run that wrote it; a failed push never fails the report or the cron.
+  if (result === 'done') {
+    const month = addPeriods(now.toISOString().slice(0, 7), -1);
+    await notifyBriefReady(userId, db, month, now).catch((e: unknown) =>
+      log({ job: 'monthly-report', ok: false, step: 'notify', error: String(e) }),
+    );
+  }
 }
 
 /** One JSON line per cron run, for Workers Logs ([observability] in wrangler.toml). */

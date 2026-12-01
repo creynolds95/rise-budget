@@ -9,6 +9,7 @@ import {
   cashStatus,
   changelogFor,
   fallbackHeadlines,
+  firstSentence,
   formatUsd,
   groundNarrative,
   growthBp,
@@ -517,6 +518,25 @@ describe('prompt and fallback', () => {
   it('changelog filters by month', () => {
     expect(changelogFor('2026-11').length).toBeGreaterThan(0);
     expect(changelogFor('1999-01')).toEqual([]);
+  });
+});
+
+describe('firstSentence', () => {
+  it('takes the opening sentence only', () => {
+    expect(firstSentence('A steady month. Groceries ran higher.')).toBe('A steady month.');
+    expect(firstSentence('  Up $1.50 on gas!  Then more.')).toBe('Up $1.50 on gas!');
+  });
+  it('keeps a single unpunctuated line whole', () => {
+    expect(firstSentence('A steady month')).toBe('A steady month');
+  });
+  it('cuts an over-long sentence at a word', () => {
+    const out = firstSentence(`${'word '.repeat(60)}end.`, 40);
+    expect(out.length).toBeLessThanOrEqual(40);
+    expect(out.endsWith('…')).toBe(true);
+    expect(out).not.toMatch(/wor…$/);
+  });
+  it('is empty without a story', () => {
+    expect(firstSentence('   ')).toBe('');
   });
 });
 

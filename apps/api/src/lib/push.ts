@@ -8,12 +8,14 @@ import {
   type Notice,
   type NoticeInputs,
 } from '@rise/shared/recurring';
+import { firstSentence, parseNarrative } from '@rise/shared/report';
 import { PUSH_DEFAULTS, type PushSettings } from '@rise/shared/schemas';
 import {
   clearSentKey,
   deletePushSubscription,
   flaggedForReview,
   getUser,
+  getReportRow,
   getVapid,
   latestBalanceMoves,
   listAccounts,
@@ -292,4 +294,45 @@ export async function runPush(
   let sent = 0;
   for (const n of send) sent += await deliver(userId, db, n, now, inputs.review?.count);
   return { sent, notices: send.length };
+}
+
+const LONG_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/**
+ * "Your October Monthly Brief is ready", with the story's opening sentence, to every device.
+ * Only for a brief that has a written story (a figures-only brief has no sentence to show),
+ * and only while both the Alerts switch and the push switch for it are on. Called once, by the
+ * run that wrote the brief, so it never repeats; a manual "Run again" does not call it.
+ */
+export async function notifyBriefReady(
+  userId: UserId,
+  db: D1Database,
+  month: string,
+  now: Date,
+): Promise<number> {
+  const user = await getUser(userId, db);
+  if (!user || !user.settings.alerts.monthlyReport || !user.settings.push.monthlyReport) return 0;
+  const row = await getReportRow(userId, db, month);
+  const line = firstSentence(parseNarrative(row?.narrative_json ?? 'null')?.summary ?? '');
+  if (!line) return 0;
+  const name = LONG_MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
+  return deliver(
+    userId,
+    db,
+    { title: `Your ${name} Monthly Brief is ready`, body: line, url: `/monthly?m=${month}` },
+    now,
+  );
 }
