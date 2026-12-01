@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { homePriceSeries, parseCensus, parseFred, priceOf, rateOf } from './outside';
+import {
+  FRED_SERIES,
+  ceSeriesId,
+  homePriceSeries,
+  latestAnnual,
+  monthlyCentsOf,
+  nearestQuintile,
+  parseCensus,
+  parseFred,
+  priceOf,
+  rateOf,
+} from './outside';
 
 // Every figure below is invented.
 const obs = (rows: [string, string][]) => ({
@@ -110,5 +121,41 @@ describe('Census parsing', () => {
     ).toBeNull();
     expect(parseCensus([], 2024)).toBeNull();
     expect(parseCensus('nope', 2024)).toBeNull();
+  });
+});
+
+describe('Consumer Expenditure Survey peers', () => {
+  it('builds FRED series ids from item and group', () => {
+    expect(ceSeriesId('housing', '0606')).toBe('CXUHOUSINGLB0606M');
+    expect(ceSeriesId('diningOut', '0106')).toBe('CXUFOODAWAYLB0106M');
+  });
+  it('uses the FRED ids for all-items and energy prices, not the BLS ones', () => {
+    const ids = FRED_SERIES.prices.map((p) => p.fredId);
+    expect(ids).toContain('CPIAUCNS');
+    expect(ids).toContain('CPIENGNS');
+    expect(ids).not.toContain('CUUR0000SA0');
+    expect(ids).not.toContain('CUUR0000SA0E');
+  });
+  it('picks the income band whose total spending is nearest, skipping bands with no figure', () => {
+    const totals = new Map([
+      ['0102', 40_000],
+      ['0103', 55_000],
+      ['0104', 70_000],
+      ['0106', 150_000],
+    ]);
+    expect(nearestQuintile(totals, 68_000 * 100)?.code).toBe('0104');
+    expect(nearestQuintile(totals, 400_000 * 100)?.code).toBe('0106');
+    expect(nearestQuintile(new Map(), 1)).toBeNull();
+  });
+  it('reads the latest annual mean and converts to monthly cents', () => {
+    const pts = parseFred({
+      observations: [
+        { date: '2023-01-01', value: '25436' },
+        { date: '2024-01-01', value: '26266' },
+      ],
+    });
+    expect(latestAnnual(pts)).toEqual({ dollars: 26_266, year: 2024 });
+    expect(latestAnnual([])).toBeNull();
+    expect(monthlyCentsOf(26_266)).toBe(218_883);
   });
 });

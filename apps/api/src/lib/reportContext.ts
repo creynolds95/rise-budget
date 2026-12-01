@@ -10,8 +10,18 @@ import {
 } from '@rise/shared/report';
 import {
   CENSUS_VARS,
+  CE_HOUSEHOLD_GROUPS,
+  CE_QUINTILES,
   FRED_SERIES,
   blsRegionOf,
+  ceSeriesId,
+  latestAnnual,
+  monthlyCentsOf,
+  nearestQuintile,
+  type CeItem,
+  type OutsidePeerGroup,
+  type PeerGroupDef,
+  type ReportSource,
   homePriceSeries,
   parseBls,
   parseCensus,
@@ -30,24 +40,39 @@ import { addPeriods, periodEnd, periodStart } from '@rise/shared/budget';
  * Open-Meteo; no budget data goes anywhere.
  */
 
-interface Place {
+/** A ZIP's coordinates and state, looked up once when the ZIP is saved (see routes/me.ts). */
+export interface Place {
+  zip: string;
   lat: string;
   lon: string;
   state: string;
 }
 
+/** Outside calls give up after this long: a slow source must not hold the report up. */
+const OUTSIDE_TIMEOUT_MS = 8_000;
+
+/**
+ * An outside GET with a deadline, cached at the edge for `ttl` seconds on success only: an error
+ * answer (a 404 for a year not yet published, a 5xx) is never cached, so it cannot outlive the
+ * outage that caused it.
+ */
+function outsideGet(fetcher: typeof fetch, url: string, ttl: number): Promise<Response> {
+  return fetcher(url, {
+    signal: AbortSignal.timeout(OUTSIDE_TIMEOUT_MS),
+    cf: { cacheTtlByStatus: { '200-299': ttl, '400-599': 0 }, cacheEverything: true },
+  });
+}
+
 export async function lookupZip(zip: string, fetcher: typeof fetch): Promise<Place | null> {
   try {
-    const res = await fetcher(`https://api.zippopotam.us/us/${zip}`, {
-      cf: { cacheTtl: 86_400 * 30, cacheEverything: true },
-    });
+    const res = await outsideGet(fetcher, `https://api.zippopotam.us/us/${zip}`, 86_400 * 30);
     if (!res.ok) return null;
     const body = (await res.json()) as {
       places?: { latitude?: string; longitude?: string; 'state abbreviation'?: string }[];
     };
     const p = body.places?.[0];
     if (!p?.latitude || !p.longitude || !p['state abbreviation']) return null;
-    return { lat: p.latitude, lon: p.longitude, state: p['state abbreviation'] };
+    return { zip, lat: p.latitude, lon: p.longitude, state: p['state abbreviation'] };
   } catch {
     return null;
   }
@@ -89,9 +114,11 @@ export async function fetchWeather(
       temperature_unit: 'fahrenheit',
       timezone: 'auto',
     });
-    const res = await fetcher(`https://archive-api.open-meteo.com/v1/archive?${q}`, {
-      cf: { cacheTtl: 3600, cacheEverything: true },
-    });
+    const res = await outsideGet(
+      fetcher,
+      `https://archive-api.open-meteo.com/v1/archive?${q}`,
+      3600,
+    );
     if (!res.ok) return null;
     const days = parseOpenMeteo(await res.json());
     const cur = monthWeather(days, month);
@@ -139,9 +166,11 @@ export async function fetchGas(
       'sort[0][direction]': 'asc',
       length: '120',
     });
-    const res = await fetcher(`https://api.eia.gov/v2/petroleum/pri/gnd/data/?${q}`, {
-      cf: { cacheTtl: 3600, cacheEverything: true },
-    });
+    const res = await outsideGet(
+      fetcher,
+      `https://api.eia.gov/v2/petroleum/pri/gnd/data/?${q}`,
+      3600,
+    );
     if (!res.ok) return null;
     const pts = parseEia(await res.json());
     const monthCents = monthGasCents(pts, month);
@@ -173,9 +202,11 @@ async function fredSeries(
       observation_start: from,
       observation_end: to,
     });
-    const res = await fetcher(`https://api.stlouisfed.org/fred/series/observations?${q}`, {
-      cf: { cacheTtl: 86_400, cacheEverything: true },
-    });
+    const res = await outsideGet(
+      fetcher,
+      `https://api.stlouisfed.org/fred/series/observations?${q}`,
+      86_400,
+    );
     if (!res.ok) return null;
     return parseFred(await res.json());
   } catch {
@@ -203,6 +234,7 @@ export async function fetchBls(
         endyear: month.slice(0, 4),
         registrationkey: apiKey,
       }),
+      signal: AbortSignal.timeout(OUTSIDE_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { status?: unknown };
@@ -224,7 +256,7 @@ export async function fetchFred(
   apiKey: string,
   fetcher: typeof fetch,
   blsKey?: string,
-): Promise<Omit<ReportOutside, 'area'>> {
+): Promise<Omit<ReportOutside, 'area' | 'peers'> & { blsOk: boolean | null }> {
   const end = periodEnd(month) < today ? periodEnd(month) : today;
   // Two and a half years back is enough for a year-ago reading from the latest one.
   const from = periodStart(addPeriods(month, -30));
@@ -247,10 +279,11 @@ export async function fetchFred(
     // BLS first; any national series it did not return comes from FRED.
     ...national.map((p) => {
       const b = bls?.get(p.id);
-      return b && b.length > 0 ? b : get(p.id);
+      return b && b.length > 0 ? b : get(p.fredId);
     }),
   ]);
   return {
+    blsOk: blsKey ? Boolean(bls && bls.size > 0) : null,
     // Monthly series trail by a month or more; the weekly mortgage rate by days.
     savingsRate: saving ? rateOf(saving, end, 20) : null,
     mortgage30: mortgage ? rateOf(mortgage, end, 10) : null,
@@ -289,9 +322,11 @@ export async function fetchCensus(
         for: `zip code tabulation area:${zip}`,
         key: apiKey,
       });
-      const res = await fetcher(`https://api.census.gov/data/${year}/acs/acs5?${q}`, {
-        cf: { cacheTtl: 86_400 * 365, cacheEverything: true },
-      });
+      const res = await outsideGet(
+        fetcher,
+        `https://api.census.gov/data/${year}/acs/acs5?${q}`,
+        86_400 * 365,
+      );
       if (!res.ok) continue;
       const area = parseCensus(await res.json(), year);
       if (area) return area;
@@ -302,9 +337,94 @@ export async function fetchCensus(
   return null;
 }
 
+/** One CE series' latest annual mean, or null; every failure is soft. */
+async function ceLatest(
+  code: string,
+  item: CeItem,
+  today: string,
+  key: string,
+  fetcher: typeof fetch,
+) {
+  const pts = await fredSeries(
+    ceSeriesId(item, code),
+    `${Number(today.slice(0, 4)) - 4}-01-01`,
+    today,
+    key,
+    fetcher,
+  );
+  return pts ? latestAnnual(pts) : null;
+}
+
+/**
+ * Peer spending from the Consumer Expenditure Survey (through FRED, with the FRED key): the
+ * household types that fit with or without children, plus the income band whose average total
+ * spending is closest to the household's own. About twenty small calls, once a month; any that
+ * fail leave their group or figure out. Nothing about the household leaves but series ids.
+ */
+export async function fetchPeers(
+  hasChildren: boolean,
+  annualSpendCents: number,
+  today: string,
+  key: string,
+  fetcher: typeof fetch,
+): Promise<OutsidePeerGroup[]> {
+  // Step one: each income band's total, to find the nearest band to this household's spending.
+  const totals = await Promise.all(
+    CE_QUINTILES.map(
+      async (q) => [q.code, await ceLatest(q.code, 'total', today, key, fetcher)] as const,
+    ),
+  );
+  const totalByCode = new Map(
+    totals.flatMap(([code, v]) => (v ? [[code, v.dollars] as [string, number]] : [])),
+  );
+  const band = nearestQuintile(totalByCode, annualSpendCents);
+  const groups: PeerGroupDef[] = [
+    ...(hasChildren ? CE_HOUSEHOLD_GROUPS.withKids : CE_HOUSEHOLD_GROUPS.withoutKids),
+    ...(band ? [band] : []),
+  ];
+  const rest = ['housing', 'groceries', 'diningOut', 'transportation'] as const;
+  const rows = await Promise.all(
+    groups.map(async (g) => {
+      const items = await Promise.all(
+        [['total', 'total'] as const, ...rest.map((r) => [r, r] as const)].map(
+          async ([k, item]) => {
+            // The band's total is already in hand.
+            if (item === 'total' && g.kind === 'income') {
+              const t = totalByCode.get(g.code);
+              return [k, t === undefined ? null : { dollars: t, year: 0 }] as const;
+            }
+            return [k, await ceLatest(g.code, item, today, key, fetcher)] as const;
+          },
+        ),
+      );
+      const v = Object.fromEntries(items) as Record<
+        'total' | (typeof rest)[number],
+        { dollars: number; year: number } | null
+      >;
+      const m = (x: { dollars: number } | null) => (x ? monthlyCentsOf(x.dollars) : null);
+      const year = Math.max(...items.map(([, x]) => x?.year ?? 0));
+      const out: OutsidePeerGroup = {
+        name: g.name,
+        kind: g.kind,
+        year: year || Number(today.slice(0, 4)) - 2,
+        totalCents: m(v.total),
+        housingCents: m(v.housing),
+        groceriesCents: m(v.groceries),
+        diningOutCents: m(v.diningOut),
+        transportationCents: m(v.transportation),
+      };
+      return out;
+    }),
+  );
+  // A group with no figures at all tells the model nothing.
+  return rows.filter((r) => r.totalCents !== null || r.housingCents !== null);
+}
+
 export interface ContextOptions {
   /** Five digits, or empty for none. */
   zip: string;
+  /** The ZIP's coordinates, looked up when it was saved; looked up here only when missing. */
+  place?: Place | null | undefined;
   /** EIA key for gas prices; without it the gas section is left out. */
   eiaKey?: string | undefined;
   /** FRED key for national rates and prices; without it that context is left out. */
@@ -336,9 +456,12 @@ export async function fetchContext(
   weather: ReportWeather | null;
   gas: ReportGas | null;
   outside: ReportOutside | null;
+  sources: ReportSource[];
 }> {
   const zip = /^\d{5}$/.test(o.zip) ? o.zip : '';
-  const place = zip ? await lookupZip(zip, fetcher) : null;
+  // The ZIP is looked up once, when it is saved; a stored place for another ZIP is stale.
+  const saved = o.place && o.place.zip === zip ? o.place : null;
+  const place = zip ? (saved ?? (await lookupZip(zip, fetcher))) : null;
   const [weather, gas, fred, area] = await Promise.all([
     place ? fetchWeather(place, month, today, fetcher) : null,
     place && o.eiaKey ? fetchGas(place.state, month, today, o.eiaKey, fetcher) : null,
@@ -352,6 +475,34 @@ export async function fetchContext(
     regionalPrices: fred?.regionalPrices ?? [],
     homePrices: fred?.homePrices ?? null,
     area,
+    peers: [],
   };
-  return { weather, gas, outside: hasOutside(outside) ? outside : null };
+  // Only sources that were tried are listed; one that was tried and gave nothing shows as missing.
+  const src = (name: string, tried: boolean, ok: boolean, asOf: string | null = null) =>
+    tried ? [{ name, ok, asOf: ok ? asOf : null }] : [];
+  const fredAsOf = fred?.savingsRate?.asOf ?? fred?.mortgage30?.asOf ?? null;
+  const sources: ReportSource[] = [
+    ...src('ZIP lookup', Boolean(zip) && !saved, Boolean(place)),
+    ...src(
+      'Weather (Open-Meteo)',
+      Boolean(place),
+      Boolean(weather),
+      weather ? periodEnd(month) : null,
+    ),
+    ...src('Gas prices (EIA)', Boolean(place && o.eiaKey), Boolean(gas)),
+    ...src(
+      'National rates and prices (FRED)',
+      Boolean(o.fredKey),
+      Boolean(fred?.savingsRate || fred?.mortgage30 || fred?.prices.length),
+      fredAsOf,
+    ),
+    ...src(
+      'Regional prices (BLS)',
+      fred?.blsOk !== null && fred?.blsOk !== undefined,
+      fred?.blsOk === true,
+      fred?.regionalPrices[0]?.asOf ?? null,
+    ),
+    ...src('Area figures (Census)', Boolean(zip && o.censusKey), Boolean(area)),
+  ];
+  return { weather, gas, outside: hasOutside(outside) ? outside : null, sources };
 }

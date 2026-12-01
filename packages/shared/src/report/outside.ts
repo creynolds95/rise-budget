@@ -44,6 +44,33 @@ export const OutsideArea = z.object({
 });
 export type OutsideArea = z.infer<typeof OutsideArea>;
 
+/**
+ * One Consumer Expenditure Survey peer group (BLS, annual means per consumer unit), as monthly
+ * averages in cents. Null where the survey has no figure for the group.
+ */
+export const OutsidePeerGroup = z.object({
+  /** Plain name: "Married couple with children, oldest child 6 to 17". */
+  name: z.string(),
+  kind: z.enum(['household', 'income']),
+  /** Survey year of the figures. */
+  year: z.int(),
+  totalCents: z.int().nullable(),
+  housingCents: z.int().nullable(),
+  groceriesCents: z.int().nullable(),
+  diningOutCents: z.int().nullable(),
+  transportationCents: z.int().nullable(),
+});
+export type OutsidePeerGroup = z.infer<typeof OutsidePeerGroup>;
+
+/** Where one outside source stands: used, or tried and missing. */
+export const ReportSource = z.object({
+  name: z.string(),
+  ok: z.boolean(),
+  /** ISO date of the newest reading it gave; null when missing or undated. */
+  asOf: z.string().nullable().default(null),
+});
+export type ReportSource = z.infer<typeof ReportSource>;
+
 export const ReportOutside = z.object({
   savingsRate: OutsideRate.nullable().default(null),
   mortgage30: OutsideRate.nullable().default(null),
@@ -53,6 +80,8 @@ export const ReportOutside = z.object({
   /** State home price index, change only; null with no ZIP or no answer. */
   homePrices: OutsidePrice.nullable().default(null),
   area: OutsideArea.nullable().default(null),
+  /** Spending of comparable household types and income bands; the model picks the fair one. */
+  peers: z.array(OutsidePeerGroup).default([]),
 });
 export type ReportOutside = z.infer<typeof ReportOutside>;
 
@@ -157,11 +186,14 @@ export const FRED_SERIES = {
   savingsRate: 'PSAVERT',
   mortgage30: 'MORTGAGE30US',
   prices: [
-    { id: 'CUUR0000SA0', label: 'All consumer prices' },
-    { id: 'CUUR0000SAF11', label: 'Groceries (food at home)' },
-    { id: 'CUUR0000SEFV', label: 'Dining out (food away from home)' },
-    { id: 'CUUR0000SAH1', label: 'Shelter (rent and housing costs)' },
-    { id: 'CUUR0000SA0E', label: 'Energy' },
+    // BLS ids are the CUUR series; FRED hosts the same indexes under its own ids, and the
+    // not-seasonally-adjusted all-items and energy ones are CPIAUCNS and CPIENGNS (the BLS ids
+    // for those two do not exist on FRED).
+    { id: 'CUUR0000SA0', fredId: 'CPIAUCNS', label: 'All consumer prices' },
+    { id: 'CUUR0000SAF11', fredId: 'CUUR0000SAF11', label: 'Groceries (food at home)' },
+    { id: 'CUUR0000SEFV', fredId: 'CUUR0000SEFV', label: 'Dining out (food away from home)' },
+    { id: 'CUUR0000SAH1', fredId: 'CUUR0000SAH1', label: 'Shelter (rent and housing costs)' },
+    { id: 'CUUR0000SA0E', fredId: 'CPIENGNS', label: 'Energy' },
   ],
 } as const;
 
@@ -273,3 +305,84 @@ export function parseCensus(json: unknown, year: number): OutsideArea | null {
     medianRentCents: cents(at('B25064_001E')),
   };
 }
+
+// ── Consumer Expenditure Survey peers (via FRED) ────────────────────────────
+
+/**
+ * The BLS Consumer Expenditure Survey's annual means, as FRED hosts them: CXU + item + LB +
+ * a two-digit table + a two-digit column + M. Item names and the groups below were checked
+ * against FRED's own series titles (the all-households housing mean, 26,266 dollars for 2024,
+ * matches the static benchmark table). A series that does not answer is simply left out.
+ */
+export const CE_ITEMS = {
+  total: 'TOTALEXP',
+  housing: 'HOUSING',
+  groceries: 'FOODHOME',
+  diningOut: 'FOODAWAY',
+  transportation: 'TRANS',
+} as const;
+export type CeItem = keyof typeof CE_ITEMS;
+
+export const ceSeriesId = (item: CeItem, code: string): string => `CXU${CE_ITEMS[item]}LB${code}M`;
+
+export interface PeerGroupDef {
+  /** Table and column digits, e.g. "0606". */
+  code: string;
+  name: string;
+  kind: 'household' | 'income';
+}
+
+/** Household types for families with children, and without. */
+export const CE_HOUSEHOLD_GROUPS = {
+  withKids: [
+    { code: '0606', name: 'Married couple with children, oldest child 6 to 17', kind: 'household' },
+    { code: '0609', name: 'One parent with a child under 18', kind: 'household' },
+  ],
+  withoutKids: [
+    { code: '0602', name: 'Married couple households', kind: 'household' },
+    { code: '0610', name: 'Single person and other households', kind: 'household' },
+  ],
+} as const satisfies Record<string, readonly PeerGroupDef[]>;
+
+/** Income-before-tax quintiles, lowest to highest (columns 02 to 06 of table 01). */
+export const CE_QUINTILES: readonly PeerGroupDef[] = [
+  { code: '0102', name: 'Lowest fifth of households by income', kind: 'income' },
+  { code: '0103', name: 'Second fifth of households by income', kind: 'income' },
+  { code: '0104', name: 'Middle fifth of households by income', kind: 'income' },
+  { code: '0105', name: 'Fourth fifth of households by income', kind: 'income' },
+  { code: '0106', name: 'Highest fifth of households by income', kind: 'income' },
+];
+
+/**
+ * The income quintile whose average total spending is closest to the household's own annual
+ * spending: a fair stand-in for "households like this one" without ever sending income out.
+ */
+export function nearestQuintile(
+  totalsByCode: ReadonlyMap<string, number>,
+  annualSpendCents: number,
+): PeerGroupDef | null {
+  let best: PeerGroupDef | null = null;
+  let gap = Infinity;
+  for (const q of CE_QUINTILES) {
+    const t = totalsByCode.get(q.code);
+    if (t === undefined) continue;
+    const g = Math.abs(t * 100 - annualSpendCents);
+    if (g < gap) {
+      best = q;
+      gap = g;
+    }
+  }
+  return best;
+}
+
+/** The latest annual mean (whole dollars) and its year, or null. */
+export function latestAnnual(
+  points: readonly FredPoint[],
+): { dollars: number; year: number } | null {
+  const last = points[points.length - 1];
+  return last ? { dollars: Math.round(last.value), year: Number(last.date.slice(0, 4)) } : null;
+}
+
+/** Annual dollars to monthly cents, rounded. */
+export const monthlyCentsOf = (annualDollars: number): number =>
+  Math.round((annualDollars * 100) / 12);
