@@ -253,7 +253,8 @@ export function isGrounded(text: string, allowed: ReadonlySet<string>): boolean 
   });
 }
 
-const sentences = (s: string): string[] => s.split(/(?<=[.!?])\s+(?=[A-Z"'])/).filter(Boolean);
+export const sentences = (s: string): string[] =>
+  s.split(/(?<=[.!?])\s+(?=[A-Z"'])/).filter(Boolean);
 
 /**
  * Drop every sentence, bullet or chip that states a number the model was not given. Returns the
@@ -285,6 +286,7 @@ export function groundNarrative(
     whatsNew: text(n.whatsNew),
     lookAhead: text(n.lookAhead),
     lifeNote: n.lifeNote && keep(n.lifeNote) ? n.lifeNote : '',
+    ...(n.year ? { year: n.year } : {}),
   };
   return { narrative: tidyNarrative(narrative), dropped };
 }
