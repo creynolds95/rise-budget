@@ -2,7 +2,13 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { scheduled } from '../src/index';
 import { centsToDecimal, mockSimpleFin } from '../src/sync/mock';
-import { DEEP_OVERLAP_DAYS, describeSource, runSync, windowStart } from '../src/sync/run';
+import {
+  DEEP_OVERLAP_DAYS,
+  describeSource,
+  explainEnvelopeErrors,
+  runSync,
+  windowStart,
+} from '../src/sync/run';
 import { SYNC_CRON, manualSyncsLeft, syncSlot } from '../src/sync/schedule';
 import { httpSimpleFin, sourceFromEnv, type SimpleFinSource } from '../src/sync/source';
 import { call, signedInUser } from './helpers/http';
@@ -407,7 +413,40 @@ describe('T27 SimpleFIN sync', () => {
       s.userId,
       fake([{ id: 'a', name: 'Summit Checking', txns: [] }], ['Summit needs attention']),
     );
-    expect(r).toMatchObject({ status: 'partial', errors: [{ message: 'Summit needs attention' }] });
+    expect(r).toMatchObject({
+      status: 'partial',
+      errors: [{ message: expect.stringContaining('Summit needs attention') }],
+    });
+  });
+
+  it('a bare SimpleFIN error says which banks are quiet and the likely fix', async () => {
+    const s = await setup();
+    const r = await runSync(
+      env.DB,
+      s.userId,
+      fake(
+        [{ id: 'a', name: 'Summit Checking', txns: [], reported: '2026-09-10' }],
+        ['Failed to get complete transaction set'],
+      ),
+      { now: new Date('2026-09-20T12:00:00Z') },
+    );
+    expect(r.status).toBe('partial');
+    expect(r.errors[0]?.message).toContain('Failed to get complete transaction set');
+    expect(r.errors[0]?.message).toContain('Not reporting lately: Test Bank');
+    expect(r.errors[0]?.message).toContain('reconnect the bank in SimpleFIN Bridge');
+  });
+
+  it('a structured SimpleFIN error is attributed to its bank', () => {
+    const raw = {
+      accounts: [{ id: 'x1', name: 'Checking', org: { id: 'c9', name: 'Summit Bank' } }],
+    };
+    expect(
+      explainEnvelopeErrors(
+        { errors: [], errlist: [{ msg: 'Needs reauth', conn_id: 'c9' }] },
+        raw,
+        0,
+      ),
+    ).toEqual([{ account: 'Summit Bank', message: 'Needs reauth' }]);
   });
 
   it('balances land as sync snapshots dated by the bank; last_synced_at is when the bank reported', async () => {

@@ -62,6 +62,17 @@ export const DEEP_OVERLAP_DAYS = 35;
 
 const Envelope = z.object({
   errors: z.array(z.string()).default([]),
+  // Newer bridges also send structured errors that name the connection or account.
+  errlist: z
+    .array(
+      z.object({
+        code: z.string().optional(),
+        msg: z.string().optional(),
+        conn_id: z.string().optional(),
+        account_id: z.string().optional(),
+      }),
+    )
+    .default([]),
   accounts: z.array(z.unknown()),
 });
 
@@ -111,6 +122,70 @@ export function describeSource(raw: unknown, fetch?: FetchInfo, startDate?: stri
       };
     }),
   };
+}
+
+/** A bank that hasn't refreshed in this long is named as a likely culprit. */
+export const STALE_BANK_MS = 24 * 3_600_000;
+
+/**
+ * Turn SimpleFIN's errors into ones that say which bank or account was affected. Structured
+ * errors (errlist) are resolved to the institution/account name from the same response. A bare
+ * string names nothing, so it gets the banks that have stopped reporting plus the usual fix.
+ */
+export function explainEnvelopeErrors(
+  env: {
+    errors: string[];
+    errlist: {
+      msg?: string | undefined;
+      conn_id?: string | undefined;
+      account_id?: string | undefined;
+    }[];
+  },
+  raw: unknown,
+  nowMs: number,
+): { account?: string; message: string }[] {
+  const accts = (
+    Array.isArray((raw as { accounts?: unknown })?.accounts)
+      ? ((raw as { accounts: unknown[] }).accounts as Record<string, unknown>[])
+      : []
+  ).map((a) => {
+    const org = (a?.['org'] ?? {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+    const bd = typeof a?.['balance-date'] === 'number' ? (a['balance-date'] as number) * 1000 : 0;
+    return {
+      id: str(a?.['id']),
+      name: str(a?.['name']),
+      conn: str(a?.['conn_id']) ?? str(org['id']),
+      org: str(org['name']) ?? str(org['domain']),
+      balanceMs: bd,
+    };
+  });
+  const out: { account?: string; message: string }[] = [];
+  for (const e of env.errlist) {
+    if (!e.msg) continue;
+    const hit = accts.find(
+      (a) => (e.account_id && a.id === e.account_id) || (e.conn_id && a.conn === e.conn_id),
+    );
+    const who = hit?.org ?? hit?.name;
+    out.push(who ? { account: who, message: e.msg } : { message: e.msg });
+  }
+  const listed = new Set(out.map((o) => o.message));
+  const bare = env.errors.filter((m) => !listed.has(m));
+  if (bare.length === 0) return out;
+  const stale = [
+    ...new Set(
+      accts.flatMap((a) =>
+        a.org && a.balanceMs > 0 && nowMs - a.balanceMs > STALE_BANK_MS ? [a.org] : [],
+      ),
+    ),
+  ];
+  const hint =
+    (stale.length > 0
+      ? ` SimpleFIN didn't say which bank. Not reporting lately: ${stale.join(', ')}.`
+      : " SimpleFIN didn't say which bank.") +
+    ' Likely fix: reconnect the bank in SimpleFIN Bridge.';
+  for (const m of bare) out.push({ message: m + hint });
+  return out;
 }
 
 /**
@@ -258,8 +333,10 @@ export async function runSync(
   const startSec = (dayNumber(from) - 1) * 86_400;
 
   let envelope: z.infer<typeof Envelope>;
+  let rawEnvelope: unknown;
   try {
     const raw = await source.fetchAccounts(startSec);
+    rawEnvelope = raw;
     source_ = describeSource(raw, source.lastFetch, from);
     envelope = Envelope.parse(raw);
   } catch (e) {
@@ -270,7 +347,7 @@ export async function runSync(
     });
     return finish();
   }
-  for (const m of envelope.errors) errors.push({ message: m });
+  errors.push(...explainEnvelopeErrors(envelope, rawEnvelope, now.getTime()));
 
   // Which categories count as spending, read once and only if some row is updated or dropped.
   let budgeted: Promise<ReadonlySet<string>> | undefined;
