@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
-import { buildBrandedPublic, readBrand } from './scripts/brand.mjs';
+import { buildBrandedPublic, glyphPath, readBrand, startupLinks } from './scripts/brand.mjs';
 
 // Node's env without pulling in @types/node for one variable.
 const env =
@@ -21,14 +21,17 @@ const build = {
 
 // The owner's name and initial come from APP_NAME / APP_INITIAL at build time, never the repo.
 const brand = readBrand(env);
-const brandedPublic = brand.active ? buildBrandedPublic(brand) : undefined;
+// Always built: the iOS launch images are generated here even for a neutral install.
+const brandedPublic = buildBrandedPublic(brand);
 
 export default defineConfig({
-  ...(brandedPublic ? { publicDir: brandedPublic } : {}),
+  publicDir: brandedPublic,
   define: {
     __APP_NAME__: JSON.stringify(brand.active ? brand.name : ''),
     __APP_INITIAL__: JSON.stringify(brand.initial),
     __APP_EST__: JSON.stringify(brand.est),
+    // The crest letter as an outline, so it never swaps from a fallback font to the real one.
+    __APP_INITIAL_PATH__: JSON.stringify(brand.initial ? glyphPath(brand.initial) : ''),
     // Each build busts the persisted cache, so old data shapes never meet new code.
     __APP_VERSION__: JSON.stringify(build.version),
     __APP_COMMIT__: JSON.stringify(build.commit),
@@ -51,6 +54,7 @@ export default defineConfig({
         const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
         const name = esc(brand.name);
         return html
+          .replace('<!--startup-images-->', startupLinks())
           .replace(/(apple-mobile-web-app-title" content=")[^"]*/, `$1${name}`)
           .replace(/<title>[^<]*<\/title>/, `<title>${name}</title>`)
           .replace(
@@ -95,6 +99,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Launch images are read by iOS at install time, not by the app.
+        globIgnores: ['splash/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         // Push and notification taps (SPEC §8.2); a plain file in public/.
