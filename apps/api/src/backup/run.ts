@@ -20,8 +20,9 @@ export function isMonthlyReportTick(at: Date): boolean {
 export type HousekeepingResult = { pruned: string[]; rowsPruned: number };
 
 /**
- * The nightly cleanup (ARCHITECTURE §8): prune operational rows, then drop backups past 90
- * days. The backup itself is written by the `backup` GitHub workflow (`wrangler d1 export`),
+ * The nightly cleanup (ARCHITECTURE §8): prune operational rows, then thin backups (every night
+ * for 90 days, one a month to 12 months, nothing older). The backup itself is written by the
+ * `backup` GitHub workflow (`wrangler d1 export`),
  * which runs after this: a whole-database dump doesn't fit a free-plan Worker's CPU limit.
  */
 export async function runHousekeeping(

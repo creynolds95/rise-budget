@@ -18,7 +18,7 @@ GitHub → the last merged PR → **Revert** → merge. Deploy runs on its own. 
 
 ## Bad or missing data
 1. **Within 7 days:** Cloudflare dashboard → Storage & Databases → D1 → `rise` → Time Travel → restore to a time before the problem.
-2. **Older:** the nightly backups (90 days) are in R2 bucket `rise-backups` as `backups/YYYY-MM-DD.sql.gz`, or tap **Settings → Your data → Download latest backup**. Restore into a brand-new, empty database:
+2. **Older:** the nightly backups (daily for 90 days, then one a month for 12 months) are in R2 bucket `rise-backups` as `backups/YYYY-MM-DD.sql.gz`, or tap **Settings → Your data → Download latest backup**. Restore into a brand-new, empty database:
    ```
    gunzip rise-backup-DATE.sql.gz
    npx wrangler d1 create rise-restore
