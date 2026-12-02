@@ -44,7 +44,10 @@ export function tidyDescriptor(raw: string): string {
  * the bank's descriptor — tidied of reference numbers and payment words, and put into title
  * case if the bank shouted it.
  */
-export function merchantName(t: { merchantDisplay?: string | null; merchantNormalized: string }) {
+export function merchantName(t: {
+  merchantDisplay?: string | null | undefined;
+  merchantNormalized: string;
+}) {
   if (t.merchantDisplay) return t.merchantDisplay;
   const n = tidyDescriptor(t.merchantNormalized);
   if (/[a-z]/.test(n)) return n;

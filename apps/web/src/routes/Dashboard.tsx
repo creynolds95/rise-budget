@@ -210,7 +210,8 @@ export function Dashboard() {
   const over = overBudgetItems(p.categories, (id) => !!byId.get(id)?.budgeted);
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
   const paid = paidMerchants(surplus.data?.schedules ?? []);
-  const lineName = (s: RecurringSeries) => comingUpName(catName(s.categoryId), merchantName(s));
+  const lineName = (s: RecurringSeries) =>
+    comingUpName(s.merchantDisplay, catName(s.categoryId), merchantName(s));
   const plannedByCategory = new Map(p.categories.map((c) => [c.categoryId, c.plannedCents]));
   const variableLines = variableUpcoming(
     variableBills.data ?? [],
@@ -222,6 +223,7 @@ export function Dashboard() {
     date: v.date,
     cents: -v.cents,
     name: comingUpName(
+      v.merchantDisplay,
       catName(v.categoryId),
       merchantName({ merchantNormalized: v.merchantNormalized }),
     ),
@@ -442,6 +444,7 @@ export function Dashboard() {
               date: v.date,
               cents: v.cents,
               name: comingUpName(
+                v.merchantDisplay,
                 catName(v.categoryId),
                 merchantName({ merchantNormalized: v.merchantNormalized }),
               ),

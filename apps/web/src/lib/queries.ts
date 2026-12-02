@@ -108,6 +108,7 @@ export interface VariableBillRow {
   categoryId: string | null;
   typicalAmountCents: number;
   nextExpectedDate: string;
+  merchantDisplay: string | null;
 }
 export const useVariableBills = () =>
   useQuery({

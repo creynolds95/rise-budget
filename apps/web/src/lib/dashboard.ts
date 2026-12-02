@@ -205,11 +205,15 @@ export function paidMerchants(
 }
 
 /**
- * What a Coming up line is called: the budget category it files under (short and the owner's
- * own), else the tidied bank name.
+ * What a Coming up line is called: the owner's own rename of the merchant, else the budget
+ * category it files under, else the tidied bank name.
  */
-export function comingUpName(categoryName: string | undefined, bankName: string): string {
-  return categoryName?.trim() || bankName;
+export function comingUpName(
+  renamed: string | null | undefined,
+  categoryName: string | undefined,
+  bankName: string,
+): string {
+  return renamed?.trim() || categoryName?.trim() || bankName;
 }
 
 export interface VariableUpcoming {
@@ -218,6 +222,7 @@ export interface VariableUpcoming {
   /** Negative: a bill, the way it reads on screen. */
   cents: number;
   merchantNormalized: string;
+  merchantDisplay: string | null;
   categoryId: string | null;
 }
 
@@ -231,6 +236,7 @@ export function variableUpcoming(
   variable: readonly {
     id: string;
     merchantNormalized: string;
+    merchantDisplay?: string | null;
     categoryId: string | null;
     typicalAmountCents: number;
     nextExpectedDate: string;
@@ -259,6 +265,7 @@ export function variableUpcoming(
         date: v.nextExpectedDate,
         cents: -(planned && planned > 0 ? planned : v.typicalAmountCents),
         merchantNormalized: v.merchantNormalized,
+        merchantDisplay: v.merchantDisplay ?? null,
         categoryId: v.categoryId,
       };
     });
