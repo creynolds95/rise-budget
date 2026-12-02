@@ -19,6 +19,8 @@ export function runsToShow<T extends { started_at: string }>(
   now = new Date(),
 ): T[] {
   const today = localToday(timeZone, now);
-  const todayCount = runs.filter((r) => localToday(timeZone, new Date(r.started_at)) === today).length;
+  const todayCount = runs.filter(
+    (r) => localToday(timeZone, new Date(r.started_at)) === today,
+  ).length;
   return runs.slice(0, Math.max(min, todayCount));
 }
