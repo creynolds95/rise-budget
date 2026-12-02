@@ -1,7 +1,8 @@
 import { RunSyncBody } from '@rise/shared/schemas';
 import { Hono } from 'hono';
-import { listSyncRuns } from '../db';
+import { getUser, listSyncRuns } from '../db';
 import type { AppEnv } from '../env';
+import { runsToShow } from '../lib/dates';
 import { AppError } from '../lib/errors';
 import { applyFollows } from '../lib/follow';
 import { applyLoanPayments } from '../lib/loanPayments';
@@ -37,7 +38,12 @@ sync.post('/run', async (c) => {
 
 sync.get('/status', async (c) => {
   const source = sourceFromEnv(c.env);
-  const runs = await listSyncRuns(c.get('userId'), c.env.DB);
+  // Every run from today (Central), at least the last 10; one cheap read capped at 40 rows.
+  const [user, all] = await Promise.all([
+    getUser(c.get('userId'), c.env.DB),
+    listSyncRuns(c.get('userId'), c.env.DB, 40),
+  ]);
+  const runs = runsToShow(all, user?.timezone ?? 'America/Chicago');
   return c.json({
     mode: source?.mode ?? 'off',
     runs: runs.map((r) => ({
