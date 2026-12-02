@@ -450,7 +450,7 @@ full descriptors, or amounts joined to identity.
 
 ## 6. Sync
 
-Per-minute cron `* * * * *`; a tick syncs only at the owner's chosen times (`syncTimes`, minutes after local midnight, default every 2 h from 5am to 11pm, max 12), skipped ticks write nothing. Weekly deep re-read at the earliest chosen time on Sunday. Manual `POST /sync/run` is refused after 20 runs in 24 h (SimpleFIN allows 24).
+Per-minute cron `* * * * *`; a tick syncs only at the owner's chosen times (`syncTimes`, minutes after local midnight, default every 2 h from 5am to 11pm, max 12), skipped ticks write nothing. Weekly deep re-read at the earliest chosen time on Sunday. Manual `POST /sync/run` is refused once the rolling-24 h count plus the scheduled runs still to come reach 24 (SimpleFIN allows 24); the error says when the next opens.
 
 ```
 for each synced account:
