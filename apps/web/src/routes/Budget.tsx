@@ -36,6 +36,7 @@ export function Budget() {
   const categories = useCategories();
   const invalidate = useInvalidateMoney();
   const [adding, setAdding] = useState(false);
+  const [pickingIncome, setPickingIncome] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const plan = usePlanFlow(month);
   const isDesktop = useIsDesktop();
@@ -62,7 +63,7 @@ export function Budget() {
   const p = period.data;
   const byId = new Map(categories.data.map((c) => [c.id, c]));
   const expenseGroups = groups.data.filter((g) => g.kind === 'expense');
-  const incomeGroups = groups.data.filter((g) => g.kind === 'income');
+  const incomeRows = p.categories.filter((c) => c.groupKind === 'income');
   const expenseCarriedCents = p.categories.reduce((n, c) => {
     const cat = byId.get(c.categoryId);
     return c.groupKind === 'expense' && cat?.budgeted && !c.isSavings ? n + c.carriedInCents : n;
@@ -81,6 +82,17 @@ export function Budget() {
     c.plannedCents === 0 && c.carriedInCents === 0 && c.spentCents === 0;
   const visibleRows = expenseRows.filter((c) => !idle(c));
   const unbudgetedRows = expenseRows.filter(idle);
+
+  const openCategory = (categoryId: string) => {
+    if (isDesktop) selectCategory(categoryId);
+    else navigate(`/budget/${categoryId}?m=${month}`);
+  };
+  // One income category opens straight to its detail; several open a short picker.
+  const openIncome = () => {
+    const [only] = incomeRows;
+    if (incomeRows.length === 1 && only) openCategory(only.categoryId);
+    else if (incomeRows.length > 1) setPickingIncome(true);
+  };
 
   const selectCategory = (categoryId: string) => {
     const next = new URLSearchParams(params);
@@ -117,7 +129,12 @@ export function Budget() {
         <section className="gutter mt-4">
           <h2 className="type-title">Summary</h2>
           <div className="mt-2">
-            <SummaryCard p={p} expenseCarriedCents={expenseCarriedCents} accent />
+            <SummaryCard
+              p={p}
+              expenseCarriedCents={expenseCarriedCents}
+              accent
+              {...(incomeRows.length > 0 ? { onOpenIncome: openIncome } : {})}
+            />
           </div>
           {savingsRows.length > 0 && (
             <SavingsTile
@@ -138,9 +155,37 @@ export function Budget() {
           <div className="h-px bg-gold/60" />
         </div>
 
-        {(incomeGroups.length > 0 || expenseGroups.length > 0) && (
-          <div className="mt-3">
-            <ColumnHeadings />
+        {/* Income lives in the Summary tile: tapping it opens the income category's detail
+            page (planned, earned, rollover, transactions), so no group is repeated here. */}
+        {incomeRows.length === 0 && (
+          <p className="gutter mt-3 type-caption text-ink-muted">
+            Paychecks count once they're filed under an income category.{' '}
+            <button
+              className="min-h-11 font-medium text-sage-700"
+              onClick={async () => {
+                setError(null);
+                try {
+                  const g = await api<{ id: string }>('POST', '/category-groups', {
+                    name: 'Income',
+                    kind: 'income',
+                  });
+                  await api('POST', '/categories', { groupId: g.id, name: 'Paycheck' });
+                  await invalidate();
+                } catch (e) {
+                  setError(e instanceof ApiError ? e.message : 'Could not add it.');
+                }
+              }}
+            >
+              Add a Paycheck category
+            </button>
+          </p>
+        )}
+        {expenseGroups.length > 0 && (
+          <div className="mt-6">
+            <h2 className="gutter type-title">Expenses</h2>
+            <div className="mt-1">
+              <ColumnHeadings />
+            </div>
           </div>
         )}
         {expenseGroups.length > 0 && month > today.slice(0, 7) && (
@@ -149,53 +194,7 @@ export function Budget() {
           </p>
         )}
 
-        <section>
-          {/* Expected income is the sum of the income categories below (Paychecks is the
-              source of truth, per the owner 2026-09-25) — no separate editable total. */}
-          {incomeGroups.length === 0 ? (
-            <p className="gutter py-3 type-caption text-ink-muted">
-              Paychecks count once they're filed under an income category.{' '}
-              <button
-                className="min-h-11 font-medium text-sage-700"
-                onClick={async () => {
-                  setError(null);
-                  try {
-                    const g = await api<{ id: string }>('POST', '/category-groups', {
-                      name: 'Income',
-                      kind: 'income',
-                    });
-                    await api('POST', '/categories', { groupId: g.id, name: 'Paycheck' });
-                    await invalidate();
-                  } catch (e) {
-                    setError(e instanceof ApiError ? e.message : 'Could not add it.');
-                  }
-                }}
-              >
-                Add a Paycheck category
-              </button>
-            </p>
-          ) : (
-            incomeGroups.map((g) => (
-              <GroupSection
-                key={g.id}
-                group={g}
-                rows={p.categories.filter((c) => byId.get(c.categoryId)?.groupId === g.id)}
-                byId={byId}
-                month={month}
-                editable
-                onEdit={(row) => {
-                  const category = byId.get(row.categoryId);
-                  if (category) plan.open(category, row, p.poolCents);
-                }}
-                isDesktop={isDesktop}
-                onSelect={selectCategory}
-                kind="income"
-              />
-            ))
-          )}
-        </section>
-
-        <section className="mt-8">
+        <section className="mt-3">
           {expenseGroups.length === 0 ? (
             <EmptyBudget onAdd={() => setAdding(true)} />
           ) : (
@@ -240,6 +239,31 @@ export function Budget() {
         <Moves month={month} categories={categories.data} />
 
         {plan.sheets}
+        <Sheet open={pickingIncome} title="Income" onClose={() => setPickingIncome(false)}>
+          <ul>
+            {incomeRows.map((r) => (
+              <li key={r.categoryId} className="border-b border-hairline last:border-b-0">
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center justify-between py-3 text-left"
+                  onClick={() => {
+                    setPickingIncome(false);
+                    openCategory(r.categoryId);
+                  }}
+                >
+                  <span>
+                    {byId.get(r.categoryId)?.emoji ? `${byId.get(r.categoryId)?.emoji} ` : ''}
+                    {byId.get(r.categoryId)?.name}
+                  </span>
+                  <span className="text-ink-muted">
+                    <MoneyText cents={-r.spentCents} tone="muted" /> of{' '}
+                    <MoneyText cents={r.plannedCents} tone="muted" />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
         <AddCategorySheet open={adding} groups={groups.data} onClose={() => setAdding(false)} />
       </div>
       {/* H5: desktop master/detail — the category detail panel sits beside the list instead
@@ -261,6 +285,7 @@ export function SummaryCard({
   to,
   compact = false,
   accent = false,
+  onOpenIncome,
 }: {
   p: PeriodResponse;
   expenseCarriedCents: number;
@@ -269,6 +294,8 @@ export function SummaryCard({
   compact?: boolean;
   /** Gold side line: marks the Budget page's Summary as not a budget item. */
   accent?: boolean;
+  /** Makes the Income row tappable: opens the income category's detail. */
+  onOpenIncome?: () => void;
 }) {
   const navigate = useNavigate();
   // The income categories are the plan (Paychecks is the source of truth); the period's own
@@ -332,6 +359,7 @@ export function SummaryCard({
         doneLabel="earned"
         tick={p.pace}
         good
+        {...(onOpenIncome ? { onOpen: onOpenIncome } : {})}
       />
       <SummaryRow
         label="Expenses"
@@ -416,6 +444,7 @@ function SummaryRow({
   good = false,
   carriedCents = 0,
   toleranceCents = 0,
+  onOpen,
 }: {
   label: string;
   plannedCents: number;
@@ -427,13 +456,22 @@ function SummaryRow({
   carriedCents?: number;
   /** Rounding tolerance already applied per category: lifts the spend used for over/remaining. */
   toleranceCents?: number;
+  /** Tapping the row opens its detail. */
+  onOpen?: () => void;
 }) {
   const remainingCents = plannedCents - filledCents - toleranceCents;
   const over = remainingCents < 0;
+  const Wrap = onOpen ? 'button' : 'div';
   return (
-    <div className="border-b border-hairline py-3 last:border-b-0">
+    <Wrap
+      {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}
+      className={`block w-full border-b border-hairline py-3 text-left last:border-b-0 ${onOpen ? 'active:bg-sage-100' : ''}`}
+    >
       <div className="flex items-baseline justify-between">
-        <span className="font-medium">{label}</span>
+        <span className="font-medium">
+          {label}
+          {onOpen && <span className="ml-1 text-ink-muted">›</span>}
+        </span>
         <span className="text-ink-muted">
           <MoneyText cents={plannedCents} tone="muted" /> planned
         </span>
@@ -464,7 +502,7 @@ function SummaryRow({
           <span className="ml-1 text-ink-muted">{over && good ? 'over' : 'remaining'}</span>
         </span>
       </div>
-    </div>
+    </Wrap>
   );
 }
 
