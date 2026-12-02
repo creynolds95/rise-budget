@@ -31,7 +31,14 @@ import {
   RetirementTile,
   SavingsTile,
 } from '../components/DashboardTiles';
-import { effectiveShown, tileOrder, upcomingBills } from '../lib/dashboard';
+import {
+  COMING_UP_CAP,
+  comingUpName,
+  effectiveShown,
+  paidMerchants,
+  tileOrder,
+  upcomingBills,
+} from '../lib/dashboard';
 import { overBudgetItems } from '../lib/overBudget';
 import { useHeaderActions } from '../lib/headerActions';
 import { get } from '../lib/api';
@@ -197,15 +204,21 @@ export function Dashboard() {
     return c.groupKind === 'expense' && cat?.budgeted ? n + c.carriedInCents : n;
   }, 0);
   const over = overBudgetItems(p.categories, (id) => !!byId.get(id)?.budgeted);
-  const upcoming = (recurring.data ?? []).filter(
-    (s: RecurringSeries) =>
-      s.status !== 'ended' &&
-      s.nextExpectedDate &&
-      s.nextExpectedDate >= today &&
-      s.nextExpectedDate.slice(0, 7) === month &&
-      s.expectedAmountCents > 0,
-  );
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
+  const paid = paidMerchants(surplus.data?.schedules ?? []);
+  const lineName = (s: RecurringSeries) => comingUpName(catName(s.categoryId), merchantName(s));
+  const upcoming = (recurring.data ?? [])
+    .filter(
+      (s: RecurringSeries) =>
+        s.status !== 'ended' &&
+        !paid.has(s.merchantNormalized) &&
+        s.nextExpectedDate &&
+        s.nextExpectedDate >= today &&
+        s.nextExpectedDate.slice(0, 7) === month &&
+        s.expectedAmountCents > 0,
+    )
+    .sort((a, b) => (a.nextExpectedDate ?? '').localeCompare(b.nextExpectedDate ?? ''))
+    .slice(0, COMING_UP_CAP);
   const recentTxns = (txns.data?.pages[0]?.items ?? []).slice(0, RECENT_TXNS);
   const reviewCount = queue.data?.count ?? 0;
   const surplusReviewCount = surplus.data?.suggestions.length ?? 0;
@@ -317,13 +330,12 @@ export function Dashboard() {
                 className="flex min-h-12 items-center justify-between border-b border-hairline py-3"
               >
                 <span>
-                  {merchantName(s)}
+                  {lineName(s)}
                   <span className="ml-2 type-caption text-ink-faint">
                     {shortDate(s.nextExpectedDate ?? '')}
-                    {catName(s.categoryId) ? ` · ${catName(s.categoryId)}` : ''}
                   </span>
                 </span>
-                <MoneyText cents={s.expectedAmountCents} />
+                <MoneyText cents={s.expectedAmountCents} className="font-semibold" />
               </li>
             ))}
             {broken.map((s) => (
@@ -389,10 +401,12 @@ export function Dashboard() {
           period={p}
           expenseCarriedCents={expenseCarriedCents}
           over={over}
-          comingUp={upcomingBills(recurring.data ?? [], today).map((b) => {
-            const s = recurring.data?.find((r) => r.id === b.id);
-            return { ...b, name: s ? merchantName(s) : 'Bill' };
-          })}
+          comingUp={upcomingBills(recurring.data ?? [], today, undefined, undefined, paid).map(
+            (b) => {
+              const s = recurring.data?.find((r) => r.id === b.id);
+              return { ...b, name: s ? lineName(s) : 'Bill' };
+            },
+          )}
           names={byId}
           month={month}
         />

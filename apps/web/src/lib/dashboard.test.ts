@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { applySection, DEFAULT_TILES, sectionRows, tileOrder, upcomingBills } from './dashboard';
+import {
+  applySection,
+  comingUpName,
+  DEFAULT_TILES,
+  paidMerchants,
+  sectionRows,
+  tileOrder,
+  upcomingBills,
+} from './dashboard';
 
 describe('dashboard tiles', () => {
   it('keeps the stock layout until customized, new tiles hidden', () => {
@@ -146,5 +154,39 @@ describe('upcomingBills', () => {
       '2026-12-01',
     );
     expect(out).toEqual([]);
+  });
+});
+
+describe('coming up: paid bills and names', () => {
+  const s = (id: string, merchant: string, date: string, cents: number) =>
+    ({
+      id,
+      merchantNormalized: merchant,
+      nextExpectedDate: date,
+      expectedAmountCents: cents,
+      status: 'active',
+    }) as never;
+  it('leaves out a bill the balance already shows, keeps the rest', () => {
+    const out = upcomingBills(
+      [s('a', 'mortgage co', '2026-12-01', 275000), s('b', 'water', '2026-12-09', 9500)],
+      '2026-12-01',
+      14,
+      3,
+      paidMerchants([{ merchant: 'mortgage co', kind: 'expense', inBalance: true }]),
+    );
+    expect(out.map((x) => x.id)).toEqual(['b']);
+  });
+  it('only a bill counts as paid, never a paycheck or an unseen bill', () => {
+    const set = paidMerchants([
+      { merchant: 'employer', kind: 'income', inBalance: true },
+      { merchant: 'loan', kind: 'expense', inBalance: false },
+      { merchant: 'rent', kind: 'expense' },
+    ]);
+    expect(set.size).toBe(0);
+  });
+  it('names a line by its category, else the bank name', () => {
+    expect(comingUpName('Mortgage', 'Benchmark Pmt Mtge Paymt')).toBe('Mortgage');
+    expect(comingUpName(undefined, 'Netflix')).toBe('Netflix');
+    expect(comingUpName('  ', 'Netflix')).toBe('Netflix');
   });
 });

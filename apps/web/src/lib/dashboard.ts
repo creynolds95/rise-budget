@@ -160,21 +160,27 @@ export const COMING_UP_CAP = 3;
  * series and dates already past are left out: a past date has no proof of payment here, so it
  * is not listed as upcoming.
  *
+ * A bill whose merchant is in `paidMerchants` is already out of the balance, so it is left out
+ * until its next date.
+ *
  * A recurring series stores money out as positive and money in as negative. `cents` is flipped
  * to the way it reads on screen: a bill is negative, a paycheck positive.
  */
 export function upcomingBills(
   series: readonly Pick<
     RecurringSeries,
-    'id' | 'status' | 'nextExpectedDate' | 'expectedAmountCents'
+    'id' | 'status' | 'nextExpectedDate' | 'expectedAmountCents' | 'merchantNormalized'
   >[],
   today: string,
   days = COMING_UP_DAYS,
   limit = COMING_UP_CAP,
+  /** Merchants whose next charge the bank balance already shows (Surplus's evidence). */
+  paidMerchants: ReadonlySet<string> = new Set(),
 ): { id: string; date: string; cents: number }[] {
   return series
     .flatMap((s) =>
       s.status !== 'ended' &&
+      !paidMerchants.has(s.merchantNormalized) &&
       s.nextExpectedDate &&
       s.expectedAmountCents !== 0 &&
       s.nextExpectedDate >= today &&
@@ -184,4 +190,24 @@ export function upcomingBills(
     )
     .sort((a, b) => a.date.localeCompare(b.date) || a.cents - b.cents)
     .slice(0, limit);
+}
+
+/**
+ * The merchants Surplus reads as already paid: its bank balance shows the money gone, though the
+ * transaction hasn't reached Rise yet. Only bills count; a paycheck is never hidden this way.
+ */
+export function paidMerchants(
+  schedules: readonly { merchant: string; kind: 'income' | 'expense'; inBalance?: boolean }[],
+): Set<string> {
+  return new Set(
+    schedules.filter((r) => r.kind === 'expense' && r.inBalance).map((r) => r.merchant),
+  );
+}
+
+/**
+ * What a Coming up line is called: the budget category it files under (short and the owner's
+ * own), else the tidied bank name.
+ */
+export function comingUpName(categoryName: string | undefined, bankName: string): string {
+  return categoryName?.trim() || bankName;
 }

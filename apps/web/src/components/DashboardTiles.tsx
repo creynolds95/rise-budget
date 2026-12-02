@@ -317,7 +317,7 @@ export function AccountsTile() {
                   <MoneyText
                     cents={a.balanceCents}
                     tone={a.balanceCents > 0 ? 'in' : a.balanceCents < 0 ? 'over' : 'ink'}
-                    className="shrink-0"
+                    className="shrink-0 font-semibold"
                   />
                 </Link>
               </li>
