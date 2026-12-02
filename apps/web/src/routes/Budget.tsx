@@ -133,11 +133,25 @@ export function Budget() {
 
         {(error ?? plan.error) && <p className="gutter mt-4 text-clay">{error ?? plan.error}</p>}
 
-        <section className="mt-8">
+        {/* Hairline between the Summary/Savings tiles (not budget lines) and the budget groups. */}
+        <div className="gutter mt-6">
+          <div className="h-px bg-gold/60" />
+        </div>
+
+        {(incomeGroups.length > 0 || expenseGroups.length > 0) && (
+          <div className="mt-3">
+            <ColumnHeadings />
+          </div>
+        )}
+        {expenseGroups.length > 0 && month > today.slice(0, 7) && (
+          <p className="gutter mb-1 type-caption text-ink-muted">
+            Carry-over starts on the 1st. Until then this month shows its plan only.
+          </p>
+        )}
+
+        <section>
           {/* Expected income is the sum of the income categories below (Paychecks is the
               source of truth, per the owner 2026-09-25) — no separate editable total. */}
-          <h2 className="gutter type-title">Income</h2>
-          {incomeGroups.length > 0 && <ColumnHeadings />}
           {incomeGroups.length === 0 ? (
             <p className="gutter py-3 type-caption text-ink-muted">
               Paychecks count once they're filed under an income category.{' '}
@@ -182,13 +196,6 @@ export function Budget() {
         </section>
 
         <section className="mt-8">
-          <h2 className="gutter type-title">Expenses</h2>
-          {expenseGroups.length > 0 && month > today.slice(0, 7) && (
-            <p className="gutter mb-1 type-caption text-ink-muted">
-              Carry-over starts on the 1st. Until then this month shows its plan only.
-            </p>
-          )}
-          {expenseGroups.length > 0 && <ColumnHeadings />}
           {expenseGroups.length === 0 ? (
             <EmptyBudget onAdd={() => setAdding(true)} />
           ) : (
@@ -497,7 +504,7 @@ function MonthSwitcher({
   );
 }
 
-/** Column labels once per section (Income/Expenses), over the fixed-width Planned/Remaining columns every row and group total line up under. */
+/** Column labels once for the whole list (Income and Expenses groups), over the fixed-width Planned/Remaining columns every row and group total line up under. */
 function ColumnHeadings() {
   return (
     <div className="gutter mb-1 mr-4 flex items-center justify-end gap-3 type-caption text-ink-muted">
