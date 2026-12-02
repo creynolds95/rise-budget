@@ -1,3 +1,4 @@
+import { prevBusinessDay } from '@rise/shared/recurring';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { linkTransferStmts, upsertManualEventStmt, upsertManualRuleStmt } from '../src/db';
@@ -255,8 +256,11 @@ describe('hand-declared manual cash events (cold start, no transactions yet)', (
     // The biweekly run's third paycheck ends it. Running to the monthly run's third
     // (about two months out) would count three rents against three of the biweekly pays and
     // dip below zero.
-    expect(p.points.at(-1)?.date).toBe(third);
-    expect(p.points.every((x) => x.date <= third)).toBe(true);
+    // A paycheck lands the business day before its date, so one dated on a bank holiday (New
+    // Year's Day) lands earlier: the run's end is where it lands, not where it is dated.
+    const lands = prevBusinessDay(third);
+    expect(p.points.at(-1)?.date).toBe(lands);
+    expect(p.points.every((x) => x.date <= lands)).toBe(true);
     expect(p.lowestPoint.balanceCents).toBeGreaterThanOrEqual(0);
   });
 
