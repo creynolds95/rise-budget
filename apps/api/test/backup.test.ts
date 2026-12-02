@@ -128,18 +128,21 @@ describe('T46 backup and restore', () => {
     expect(names).toEqual(env.TEST_MIGRATIONS.map((m) => m.name));
   });
 
-  it('prunes backups past 90 days and leaves everything else in the bucket alone', async () => {
+  it('prunes backups past 12 months, thins old months, and leaves everything else in the bucket alone', async () => {
     const put = (k: string) => env.BACKUPS.put(k, 'x');
     await Promise.all([
-      put('backups/2026-06-01.sql.gz'), // 115 days old
+      put('backups/2025-06-01.sql.gz'), // over a year old
+      put('backups/2026-06-01.sql.gz'), // 115 days old, first of its month: kept
+      put('backups/2026-06-02.sql.gz'), // 114 days old, not first of month: thinned
       put('backups/2026-06-26.sql.gz'), // exactly 90: kept
       put('backups/notes.txt'),
       put('other/2020-01-01.sql.gz'),
     ]);
     const r = await runHousekeeping(env.DB, env.BACKUPS, new Date('2026-09-24T09:30:00Z'));
-    expect(r.pruned).toEqual(['backups/2026-06-01.sql.gz']);
+    expect(r.pruned.sort()).toEqual(['backups/2025-06-01.sql.gz', 'backups/2026-06-02.sql.gz']);
     const keys = (await env.BACKUPS.list()).objects.map((o) => o.key).sort();
     expect(keys).toEqual([
+      'backups/2026-06-01.sql.gz',
       'backups/2026-06-26.sql.gz',
       'backups/notes.txt',
       'other/2020-01-01.sql.gz',
@@ -173,7 +176,7 @@ describe('T46 backup and restore', () => {
   });
 
   it('housekeeping runs from the nightly cron and not from the sync crons', async () => {
-    await env.BACKUPS.put('backups/2026-01-01.sql.gz', 'x');
+    await env.BACKUPS.put('backups/2024-01-01.sql.gz', 'x');
     await handler(
       {
         cron: SYNC_CRON,
@@ -335,7 +338,29 @@ CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; SELECT 2; END;
         ['backups/2026-01-01.sql.gz', 'backups/2026-04-01.sql.gz', 'backups/x.sql.gz'],
         new Date('2026-04-02T00:00:00Z'),
       ),
-    ).toEqual(['backups/2026-01-01.sql.gz']);
+    ).toEqual([]);
+  });
+
+  it('keeps 90 daily, then one per month to 12 months, then nothing', () => {
+    const now = new Date('2027-01-15T00:00:00Z');
+    const k = (d: string) => `backups/${d}.sql.gz`;
+    const keys = [
+      '2026-01-10', // older than 365 days: gone
+      '2026-01-14', // exactly 366 days: gone
+      '2026-01-15', // exactly 365 days, first of its month: kept
+      '2026-01-20', // second of January: thinned
+      '2026-06-01', // first of June: kept
+      '2026-06-02', // thinned
+      '2026-10-17', // 90 days old: daily window, kept
+      '2026-10-18',
+      '2026-12-31',
+    ].map(k);
+    expect(expiredBackups([...keys, 'backups/x.sql.gz', 'other/2020-01-01.sql.gz'], now)).toEqual([
+      k('2026-01-10'),
+      k('2026-01-14'),
+      k('2026-01-20'),
+      k('2026-06-02'),
+    ]);
   });
 
   it('round-trips gzip', async () => {

@@ -13,7 +13,7 @@ Written 2026-10-02. Goal: Rise runs free and fully working for years, with no AI
 | Workers requests | 100k / day | tens |
 | Worker CPU | 10 ms per request / cron run | the real hard constraint on code design |
 | Cron triggers | 5 per account | 2 used |
-| R2 | 10 GB-month, 1M writes, 10M reads | one ~1 MB file a day, 90 kept → <0.1 GB |
+| R2 | 10 GB-month, 1M writes, 10M reads | one ~1 MB file a day, 90 daily + 9 monthly kept → <0.1 GB |
 
 Cap hit → D1 queries fail until 00:00 UTC. Nothing is charged.
 
@@ -86,7 +86,7 @@ Total ≈ 5–6 working days for everything; the first four are about a day and 
 
 **The app says it can't load data**: check the Settings usage meter (after #12) or Cloudflare → D1 → Metrics. If it's the cap, wait for reset; nothing is lost, cron syncs catch up from SimpleFIN's window.
 
-**Bad data after a bug**: Cloudflare D1 Time Travel keeps 7 days (`wrangler d1 time-travel restore rise --timestamp=…`); older: nightly gzip in R2 (`rise-backups`, 90 days), restore into an empty DB with `wrangler d1 execute <db> --remote --file=<dump.sql>`.
+**Bad data after a bug**: Cloudflare D1 Time Travel keeps 7 days (`wrangler d1 time-travel restore rise --timestamp=…`); older: nightly gzip in R2 (`rise-backups`, daily for 90 days then monthly to 12 months), restore into an empty DB with `wrangler d1 execute <db> --remote --file=<dump.sql>`.
 
 **Never ship a migration that breaks the running code**, and never one that rewrites a whole table (writes cap): add columns/tables/indexes; backfill in a later release in chunks.
 

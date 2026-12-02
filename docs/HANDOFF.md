@@ -22,7 +22,7 @@ Rise is a single-user budgeting PWA: a rollover (envelope-style) budget fed by b
 |---|---|---|---|
 | Worker | Cloudflare Workers | API + serves the web app (static assets) + cron | Free |
 | Database | Cloudflare D1 (SQLite) | All data. One database, named `rise` | Free |
-| Backups | Cloudflare R2 bucket `rise-backups` | Nightly SQL dumps, 90 days kept | Free, but R2 needs a payment method on file |
+| Backups | Cloudflare R2 bucket `rise-backups` | Nightly SQL dumps: 90 days daily, then monthly to 12 months | Free, but R2 needs a payment method on file |
 | Bank data | SimpleFIN Bridge | Read-only bank feed, polled ~once a day by SimpleFIN | ~$15/yr |
 | Code + deploys | GitHub + Actions | `ci.yml` tests, `deploy.yml` ships `main` | Free on a public repo |
 
@@ -40,7 +40,7 @@ Order matters: database id and host in config → secrets → deploy → seed us
 
 Three layers:
 1. **D1 Time Travel**: restore to any minute in the last 7 days (Cloudflare dashboard → D1 → `rise` → Time Travel).
-2. **Nightly R2 dump**: `backups/YYYY-MM-DD.sql.gz`, 90 days. Download the latest in the app: Settings → Your data → Download latest backup (needs a fresh passkey check).
+2. **Nightly R2 dump**: `backups/YYYY-MM-DD.sql.gz`: every night for 90 days, then the first of each month up to 12 months. Download the latest in the app: Settings → Your data → Download latest backup (needs a fresh passkey check).
 3. **Exports**: Settings → Your data → CSV / JSON, readable without Rise.
 
 Keep one downloaded backup somewhere that isn't Cloudflare, quarterly. Restore steps are in `RUNBOOK.md` ("Bad or missing data"): load the dump into a new empty D1 database, point `database_id` at it, deploy.

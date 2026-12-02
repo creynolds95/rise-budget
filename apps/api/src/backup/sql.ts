@@ -74,15 +74,27 @@ export function backupDate(key: string): string | null {
 }
 
 /**
- * Backups older than `keepDays` (ARCHITECTURE §8: 90). Only keys this module wrote are ever
- * candidates, so nothing else in the bucket can be deleted by mistake.
+ * Rolling 12 months (ARCHITECTURE §8): every nightly backup for `dailyDays` (90), then only the
+ * first backup of each calendar month until `maxDays` (365), then nothing. Only keys this module
+ * wrote are ever candidates, so nothing else in the bucket can be deleted by mistake.
  */
-export function expiredBackups(keys: string[], now: Date, keepDays = 90): string[] {
-  const cutoff = new Date(now.getTime() - keepDays * 86_400_000).toISOString().slice(0, 10);
-  return keys.filter((k) => {
-    const d = backupDate(k);
-    return d !== null && d < cutoff;
-  });
+export function expiredBackups(keys: string[], now: Date, dailyDays = 90, maxDays = 365): string[] {
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+  const dailyCutoff = day(dailyDays);
+  const maxCutoff = day(maxDays);
+  const dated = keys
+    .map((k) => ({ k, d: backupDate(k) }))
+    .filter((x): x is { k: string; d: string } => x.d !== null);
+  const firstOfMonth = new Map<string, string>();
+  for (const { d } of dated) {
+    if (d < maxCutoff) continue;
+    const m = d.slice(0, 7);
+    const cur = firstOfMonth.get(m);
+    if (cur === undefined || d < cur) firstOfMonth.set(m, d);
+  }
+  return dated
+    .filter(({ d }) => d < maxCutoff || (d < dailyCutoff && firstOfMonth.get(d.slice(0, 7)) !== d))
+    .map((x) => x.k);
 }
 
 async function pipe(data: BufferSource, stream: CompressionStream | DecompressionStream) {
