@@ -179,7 +179,6 @@ function ComingUp({
               cents={i.cents}
               whole
               tone={i.cents > 0 ? 'in' : 'over'}
-              sign="never"
               className="font-semibold"
             />
           </div>
@@ -274,7 +273,7 @@ function Accounts({ cap }: { cap: number }) {
                 cents={a.balanceCents}
                 whole
                 tone={a.balanceCents > 0 ? 'in' : a.balanceCents < 0 ? 'over' : 'ink'}
-                className="shrink-0"
+                className="shrink-0 font-semibold"
               />
             </Link>
           ))
