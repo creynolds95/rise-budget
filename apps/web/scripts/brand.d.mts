@@ -5,4 +5,11 @@ export function readBrand(env: Record<string, string | undefined>): {
   initial: string;
   est: string;
 };
-export function buildBrandedPublic(brand: { initial: string }): string;
+export function buildBrandedPublic(brand: {
+  initial: string;
+  name: string;
+  est: string;
+  active: boolean;
+}): string;
+export function glyphPath(initial: string): string;
+export function startupLinks(): string;
