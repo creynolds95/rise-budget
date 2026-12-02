@@ -87,4 +87,8 @@ describe('detectVariableBill', () => {
     const one = energy.map((x, i) => ({ ...x, categoryId: i === 5 ? 'cat-a' : null }));
     expect(detectVariableBill(one, '2026-11-02')?.categoryId).toBeNull();
   });
+  it('has no category when none of the charges were filed', () => {
+    const none = energy.map((x) => ({ ...x, categoryId: null }));
+    expect(detectVariableBill(none, '2026-11-02')?.categoryId).toBeNull();
+  });
 });
