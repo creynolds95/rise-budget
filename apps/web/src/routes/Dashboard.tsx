@@ -210,18 +210,8 @@ export function Dashboard() {
   const over = overBudgetItems(p.categories, (id) => !!byId.get(id)?.budgeted);
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
   const paid = paidMerchants(surplus.data?.schedules ?? []);
-  // Surplus's own clean names for the same bills come first, then the owner's rename.
-  const surplusNames = new Map(
-    (surplus.data?.schedules ?? [])
-      .filter((r) => r.displayName && r.displayName !== r.merchant)
-      .map((r) => [r.merchant, r.displayName]),
-  );
   const lineName = (s: RecurringSeries) =>
-    comingUpName(
-      surplusNames.get(s.merchantNormalized) ?? s.merchantDisplay,
-      catName(s.categoryId),
-      merchantName(s),
-    );
+    comingUpName(s.merchantDisplay, catName(s.categoryId), merchantName(s));
   const plannedByCategory = new Map(p.categories.map((c) => [c.categoryId, c.plannedCents]));
   const variableLines = variableUpcoming(
     variableBills.data ?? [],
@@ -233,7 +223,7 @@ export function Dashboard() {
     date: v.date,
     cents: -v.cents,
     name: comingUpName(
-      surplusNames.get(v.merchantNormalized) ?? v.merchantDisplay,
+      v.merchantDisplay,
       catName(v.categoryId),
       merchantName({ merchantNormalized: v.merchantNormalized }),
     ),
@@ -454,7 +444,7 @@ export function Dashboard() {
               date: v.date,
               cents: v.cents,
               name: comingUpName(
-                surplusNames.get(v.merchantNormalized) ?? v.merchantDisplay,
+                v.merchantDisplay,
                 catName(v.categoryId),
                 merchantName({ merchantNormalized: v.merchantNormalized }),
               ),
