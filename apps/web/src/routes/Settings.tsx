@@ -1232,6 +1232,7 @@ function SyncSection() {
             </span>
             {r.errors.map((e, i) => (
               <span key={i} className="block type-caption text-clay">
+                {e.account ? `${e.account}: ` : ''}
                 {e.message}
               </span>
             ))}
