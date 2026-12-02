@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SPLASH_DEFAULT_NAME } from '../lib/splash';
-import { BRAND_EST, BRAND_INITIAL, BRAND_NAME } from '../lib/brand';
+import { BRAND_EST, BRAND_INITIAL, BRAND_INITIAL_PATH, BRAND_NAME } from '../lib/brand';
 import { useMe } from '../lib/queries';
 
 /** The built-in name keeps the configured initial; a name typed in Settings uses its own first letter. */
@@ -21,17 +21,22 @@ export function Crest({ initial, className = '' }: { initial: string; className?
         strokeWidth="3.5"
         strokeLinejoin="round"
       />
-      <text
-        x="50"
-        y="59"
-        textAnchor="middle"
-        fontSize="42"
-        fontWeight="600"
-        fill="var(--color-banner-ink)"
-        style={{ fontFamily: 'var(--font-serif)' }}
-      >
-        {initial}
-      </text>
+      {/* The configured letter is an outline baked in at build time, so it never swaps fonts. */}
+      {initial === BRAND_INITIAL && BRAND_INITIAL_PATH ? (
+        <path d={BRAND_INITIAL_PATH} fill="var(--color-banner-ink)" />
+      ) : (
+        <text
+          x="50"
+          y="59"
+          textAnchor="middle"
+          fontSize="42"
+          fontWeight="600"
+          fill="var(--color-banner-ink)"
+          style={{ fontFamily: 'var(--font-serif)' }}
+        >
+          {initial}
+        </text>
+      )}
       <rect x="33" y="67" width="34" height="3" rx="1.5" fill="var(--color-gold)" />
     </svg>
   );

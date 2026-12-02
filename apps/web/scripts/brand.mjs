@@ -6,7 +6,7 @@
  * screen name and boot screen. Generated files go to a git-ignored folder; nothing personal is
  * ever written to a tracked file.
  */
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,15 +38,22 @@ export function readBrand(env) {
   return { active: Boolean(name || initial), name: name || DEFAULT_NAME, initial, est };
 }
 
-let font;
-/** The letter as an outline in the 100-unit crest box, centred on x=50 with its baseline at y=59. */
-function glyphPath(initial) {
-  if (!font) {
+const fonts = {};
+function loadFont(weight) {
+  if (!fonts[weight]) {
     const file = readFileSync(
-      require.resolve('@fontsource/fraunces/files/fraunces-latin-600-normal.woff'),
+      require.resolve(`@fontsource/fraunces/files/fraunces-latin-${weight}-normal.woff`),
     );
-    font = opentype.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+    fonts[weight] = opentype.parse(
+      file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+    );
   }
+  return fonts[weight];
+}
+
+/** The letter as an outline in the 100-unit crest box, centred on x=50 with its baseline at y=59. */
+export function glyphPath(initial) {
+  const font = loadFont(600);
   const size = 42;
   const glyph = font.charToGlyph(initial);
   if (!glyph || glyph.index === 0) return '';
@@ -73,10 +80,20 @@ function png(svg, size) {
  * Writes a copy of public/ with the branded icons over the neutral ones and returns its path.
  * The favicon follows the browser's light/dark setting; the installed icons are the dark tile.
  */
-export function buildBrandedPublic({ initial }) {
+export function buildBrandedPublic({ initial, name, est, active }) {
   const out = join(root, '.brand-public');
   rmSync(out, { recursive: true, force: true });
   cpSync(join(root, 'public'), out, { recursive: true });
+  mkdirSync(join(out, 'splash'), { recursive: true });
+  for (const d of STARTUP_SIZES) {
+    for (const dark of [false, true]) {
+      writeFileSync(
+        join(out, startupFile(d, dark)),
+        startupPng(d, dark, { initial, name, est, active }),
+      );
+    }
+  }
+  if (!active) return out;
 
   const dark = crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: SCALE, radius: 220 });
   const maskable = crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: SCALE_MASKABLE, radius: 0 });
@@ -96,4 +113,85 @@ export function buildBrandedPublic({ initial }) {
     png(crest({ initial, bg: GREEN_DARK, ink: CREAM, scale: SCALE, radius: 0 }), 180),
   );
   return out;
+}
+
+// ---- iOS launch images (apple-touch-startup-image) ----------------------------------------------
+// iOS shows a blank white window from the tap until the page paints, unless the installed app has a
+// launch image for the exact device size. These repeat the boot screen (index.html #splash): the
+// header green, the crest, the name, a gold rule and the year, all drawn as outlines so no font
+// has to load. They are generated here, at build time, because the name and initial are private.
+const GREEN_DARK_MODE = '#2C3A25';
+const GOLD_TEXT = '#D6BC8A';
+
+/** Portrait CSS size and pixel ratio of each iPhone class (iPhones only; the app is a phone app). */
+export const STARTUP_SIZES = [
+  { w: 440, h: 956, r: 3 },
+  { w: 402, h: 874, r: 3 },
+  { w: 430, h: 932, r: 3 },
+  { w: 393, h: 852, r: 3 },
+  { w: 428, h: 926, r: 3 },
+  { w: 390, h: 844, r: 3 },
+  { w: 414, h: 896, r: 3 },
+  { w: 375, h: 812, r: 3 },
+  { w: 414, h: 896, r: 2 },
+  { w: 414, h: 736, r: 3 },
+  { w: 375, h: 667, r: 2 },
+  { w: 320, h: 568, r: 2 },
+];
+
+export const startupFile = (d, dark) => `splash/${d.w}x${d.h}@${d.r}${dark ? '-dark' : ''}.png`;
+
+/** The <link> tags for the launch images, in the order iOS matches them. */
+export function startupLinks() {
+  const tag = (d, dark) =>
+    `<link rel="apple-touch-startup-image" href="/${startupFile(d, dark)}" media="` +
+    `(device-width: ${d.w}px) and (device-height: ${d.h}px) and (-webkit-device-pixel-ratio: ${d.r}) ` +
+    `and (orientation: portrait)${dark ? ' and (prefers-color-scheme: dark)' : ''}" />`;
+  return STARTUP_SIZES.flatMap((d) => [tag(d, false), tag(d, true)]).join('\n    ');
+}
+
+/** Text as outlines, uppercased, with letter-spacing `track` (em), centred on x. Returns path data. */
+function textPath(text, { weight, size, track, cx, baseline }) {
+  const font = loadFont(weight);
+  const scale = size / font.unitsPerEm;
+  const glyphs = [...text.toUpperCase()].map((c) => font.charToGlyph(c));
+  // CSS adds the spacing after every letter, including the last; text-indent balances it.
+  const total =
+    glyphs.reduce((w, g) => w + g.advanceWidth * scale + track * size, 0) - track * size;
+  let x = cx - total / 2;
+  let d = '';
+  for (const g of glyphs) {
+    d += g.getPath(x, baseline, size).toPathData(2);
+    x += g.advanceWidth * scale + track * size;
+  }
+  return d;
+}
+
+function startupPng({ w, h, r }, dark, { initial, name, est, active }) {
+  const bg = dark ? GREEN_DARK_MODE : GREEN_DARK;
+  // Same stack as #splash: 200px crest, 24 gap, 22px name, 20, 1px rule, 20, 12px year.
+  const lines = active ? 22 : 0;
+  const hasEst = active && est;
+  const block = 200 + (active ? 24 + lines : 0) + (hasEst ? 20 + 1 + 20 + 12 : 0);
+  const top = (h - block) / 2;
+  const mid = w / 2;
+  const crestSvg = crest({
+    initial: active ? initial : '',
+    bg,
+    ink: CREAM,
+    scale: SCALE,
+    radius: 0,
+  }).replace('<svg ', `<svg x="${mid - 100}" y="${top}" width="200" height="200" `);
+  let extra = '';
+  if (active) {
+    const nameTop = top + 200 + 24;
+    extra += `<path fill="${CREAM}" d="${textPath(name, { weight: 500, size: 20, track: 0.26, cx: mid, baseline: nameTop + 17 })}"/>`;
+    if (hasEst) {
+      const ruleTop = nameTop + lines + 20;
+      extra += `<rect x="${mid - 32}" y="${ruleTop}" width="64" height="1" fill="${GOLD}"/>`;
+      extra += `<path fill="${GOLD_TEXT}" d="${textPath(`Est. ${est}`, { weight: 400, size: 12, track: 0.32, cx: mid, baseline: ruleTop + 1 + 20 + 10 })}"/>`;
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${bg}"/>${crestSvg}${extra}</svg>`;
+  return png(svg, w * r);
 }
