@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { scheduled } from '../src/index';
 import { centsToDecimal, mockSimpleFin } from '../src/sync/mock';
 import { DEEP_OVERLAP_DAYS, describeSource, runSync, windowStart } from '../src/sync/run';
-import { SYNC_CRON, syncSlot } from '../src/sync/schedule';
+import { SYNC_CRON, manualSyncsLeft, syncSlot } from '../src/sync/schedule';
 import { httpSimpleFin, sourceFromEnv, type SimpleFinSource } from '../src/sync/source';
 import { call, signedInUser } from './helpers/http';
 
@@ -558,7 +558,25 @@ describe('T27 SimpleFIN sync', () => {
       expect((await s.api('PATCH', '/me/settings', { syncTimes })).status).toBe(400);
   });
 
-  it('manual sync is refused after 20 runs in a day', async () => {
+  it('manual syncs use what the scheduled runs left: 4 free at 11pm with 20 used', () => {
+    const tz = 'America/Chicago';
+    const hours = [5, 7, 9, 11, 13, 15, 17, 19, 21, 23].map((h) => h * 60);
+    const now = new Date('2026-10-06T04:30:00Z'); // 11:30pm Central, last scheduled run done
+    const h = 3_600_000;
+    // 10 scheduled runs (5am..11pm) + 10 manual, spread over the last 18 h.
+    const runs = Array.from({ length: 20 }, (_, i) => now.getTime() - (i + 1) * 0.9 * h);
+    // Next scheduled run is 5am; by then only the runs after 5am yesterday still count.
+    expect(manualSyncsLeft(runs, hours, tz, now).left).toBe(3);
+    // Tightening: the same 20 runs all within the last hour leave nothing before tomorrow's 5am.
+    const recent = Array.from({ length: 20 }, (_, i) => now.getTime() - i * 60_000);
+    const none = manualSyncsLeft(recent, hours, tz, now);
+    expect(none.left).toBe(0);
+    expect(none.nextFreeAt).not.toBeNull();
+    // Idle day: 24 minus nothing, minus every scheduled run in the next 24 h.
+    expect(manualSyncsLeft([], hours, tz, now).left).toBe(24 - 10);
+  });
+
+  it('manual sync is refused when the quota is spent', async () => {
     const s = await setup();
     const now = new Date().toISOString();
     for (let i = 0; i < 20; i++)

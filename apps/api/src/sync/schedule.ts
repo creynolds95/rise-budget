@@ -2,8 +2,45 @@
  * tick is one small read and no writes. */
 export const SYNC_CRON = '* * * * *';
 
-/** Manual plus scheduled syncs stay under SimpleFIN's 24 requests a day. */
-export const SYNC_DAILY_LIMIT = 20;
+/** SimpleFIN allows 24 requests in any rolling 24 hours; manual and scheduled share them. */
+export const SYNC_DAILY_LIMIT = 24;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Manual syncs allowed right now without ever starving a scheduled one. `runStarts` are the
+ * start times (ms) of recent runs; `timesNow` is `syncTimes` in minutes after local midnight.
+ *
+ * A manual sync made now stays in the 24 h window until tomorrow, so it is checked against every
+ * scheduled run still to come (each one's window holds the runs in the 24 h before it, plus the
+ * scheduled runs up to it). The answer is the tightest of those checks, never below 0.
+ */
+export function manualSyncsLeft(
+  runStarts: readonly number[],
+  times: readonly number[],
+  timeZone: string,
+  now: Date,
+): { left: number; nextFreeAt: number | null } {
+  const n = now.getTime();
+  const past = (cutoff: number) => runStarts.filter((t) => t > cutoff && t <= n).length;
+  const { minute } = localParts(now, timeZone);
+  const minuteStart = n - (n % 60_000);
+  // Upcoming scheduled runs in the next 24 h, soonest first.
+  const upcoming = times
+    .map((t) => minuteStart + ((((t - minute) % 1440) + 1440) % 1440) * 60_000)
+    .sort((a, b) => a - b);
+  let left = SYNC_DAILY_LIMIT - past(n - DAY_MS);
+  upcoming.forEach((at, i) => {
+    left = Math.min(left, SYNC_DAILY_LIMIT - past(at - DAY_MS) - (i + 1));
+  });
+  left = Math.max(0, left);
+  // When none are left: the moment the oldest run in the window ages out.
+  const inWindow = runStarts.filter((t) => t > n - DAY_MS && t <= n).sort((a, b) => a - b);
+  return {
+    left,
+    nextFreeAt: left === 0 && inWindow[0] !== undefined ? inWindow[0] + DAY_MS : null,
+  };
+}
 
 function localParts(at: Date, timeZone: string): { minute: number; weekday: string } {
   const parts = new Intl.DateTimeFormat('en-US', {
