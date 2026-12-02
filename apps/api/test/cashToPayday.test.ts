@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { linkTransferStmts, upsertManualEventStmt, upsertManualRuleStmt } from '../src/db';
+import { prevBusinessDay } from '@rise/shared/recurring';
 import { buildCashToPaydayProjection } from '../src/lib/cashToPayday';
 import { localToday } from '../src/lib/dates';
 import { refreshRecurring } from '../src/lib/recurring';
@@ -240,8 +241,8 @@ describe('hand-declared manual cash events (cold start, no transactions yet)', (
       });
     // Dated from the real clock: adding a rule walks its anchor forward from the real today.
     const today = localToday('America/Chicago');
-    // Weekday anchors: a weekend payday moves to the Friday before, which would shift the dates
-    // this test expects by a day depending on when it runs.
+    // Business-day anchors: a weekend or holiday payday moves to the business day before, which
+    // would shift the dates this test expects by a day depending on when it runs.
     const weekday = (d: string): string => {
       const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
       return shiftDay(d, dow === 6 ? 2 : dow === 0 ? 1 : 0);
@@ -255,8 +256,9 @@ describe('hand-declared manual cash events (cold start, no transactions yet)', (
     // The biweekly run's third paycheck ends it. Running to the monthly run's third
     // (about two months out) would count three rents against three of the biweekly pays and
     // dip below zero.
-    expect(p.points.at(-1)?.date).toBe(third);
-    expect(p.points.every((x) => x.date <= third)).toBe(true);
+    const end = prevBusinessDay(third);
+    expect(p.points.at(-1)?.date).toBe(end);
+    expect(p.points.every((x) => x.date <= end)).toBe(true);
     expect(p.lowestPoint.balanceCents).toBeGreaterThanOrEqual(0);
   });
 
