@@ -117,7 +117,7 @@ export function Budget() {
         <section className="gutter mt-4">
           <h2 className="type-title">Summary</h2>
           <div className="mt-2">
-            <SummaryCard p={p} expenseCarriedCents={expenseCarriedCents} />
+            <SummaryCard p={p} expenseCarriedCents={expenseCarriedCents} accent />
           </div>
           {savingsRows.length > 0 && (
             <SavingsTile
@@ -253,12 +253,15 @@ export function SummaryCard({
   expenseCarriedCents,
   to,
   compact = false,
+  accent = false,
 }: {
   p: PeriodResponse;
   expenseCarriedCents: number;
   to?: string;
   /** One combined bar, for the phone Dashboard. */
   compact?: boolean;
+  /** Gold side line: marks the Budget page's Summary as not a budget item. */
+  accent?: boolean;
 }) {
   const navigate = useNavigate();
   // The income categories are the plan (Paychecks is the source of truth); the period's own
@@ -313,7 +316,7 @@ export function SummaryCard({
   return (
     <div
       {...(to ? { role: 'link', onClick: () => navigate(to, { replace: true }) } : {})}
-      className={`rounded-card bg-surface px-4 py-1 shadow-soft ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
+      className={`rounded-card bg-surface py-1 shadow-soft ${accent ? 'border-l-4 border-gold pl-3 pr-4' : 'px-4'} ${to ? 'cursor-pointer active:bg-sage-100' : ''}`}
     >
       <SummaryRow
         label="Income"
@@ -361,7 +364,7 @@ function SavingsTile({
       type="button"
       disabled={rows.length !== 1 || !first}
       onClick={() => first && onOpen(first)}
-      className="mt-3 block w-full rounded-card bg-surface px-4 py-3 text-left shadow-soft active:bg-sage-100"
+      className="mt-3 block w-full rounded-card border-l-4 border-gold bg-surface py-3 pl-3 pr-4 text-left shadow-soft active:bg-sage-100"
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="type-body font-semibold">Savings</span>
