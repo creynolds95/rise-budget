@@ -45,6 +45,7 @@ const TABLES = [
   'sync_event',
   'balance_observation',
   'savings_assignment',
+  'variable_bill',
 ];
 
 const INDEXES = [
@@ -64,6 +65,8 @@ const INDEXES = [
   'ix_txn_user_date',
   // 0014
   'ix_surplus_suggestion_user',
+  // 0041
+  'ix_variable_bill_user',
   // 0016
   'ix_txn_pair',
   // 0023
