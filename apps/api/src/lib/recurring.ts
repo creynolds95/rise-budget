@@ -8,6 +8,7 @@ import {
   seriesRadar,
   detectSemimonthly,
   detectSeries,
+  detectVariableBill,
   latestByAccount,
   missState,
   surplusSuggestions,
@@ -15,6 +16,7 @@ import {
   type AccountOccurrence,
   type ProofRow,
   type DetectedSeries,
+  type VariableBill,
 } from '@rise/shared/recurring';
 import {
   advanceManualRuleStmt,
@@ -26,6 +28,7 @@ import {
   listDetectedStatuses,
   manualRuleMerchants,
   replaceSuggestionsStmts,
+  replaceVariableBillsStmts,
   setChargeFlagStmt,
   setSeriesRadarStmt,
   setSeriesStatusStmt,
@@ -79,6 +82,8 @@ export async function refreshRecurring(db: D1Database, userId: UserId, today: st
       today,
     );
   const found: [string, DetectedSeries][] = [];
+  // Monthly bills whose amount changes but whose date keeps a pattern: listed on Coming up only.
+  const variable: (VariableBill & { merchant: string })[] = [];
   for (const [merchant, occ] of byMerchant) {
     // A merchant the owner has tagged "Recurring Cash Withdrawal" owns its own rule — never
     // let auto-detection reassign or overwrite it, even once it naturally clears the
@@ -89,6 +94,10 @@ export async function refreshRecurring(db: D1Database, userId: UserId, today: st
     // off the real anchor days over time, so a genuine semimonthly fit wins the tie.
     const s = detectSemimonthly(occ, today) ?? detectSeries(occ, today);
     if (s) found.push([merchant, s]);
+    else {
+      const v = detectVariableBill(occ, today);
+      if (v) variable.push({ ...v, merchant });
+    }
   }
   const billDay = new Map<string, { day: number; size: number }>();
   for (const [, s] of found) {
@@ -239,6 +248,7 @@ export async function refreshRecurring(db: D1Database, userId: UserId, today: st
     ...stale,
     ...[...billDay].map(([categoryId, b]) => setTypicalPostDayStmt(userId, db, categoryId, b.day)),
     ...replaceSuggestionsStmts(userId, db, suggestions),
+    ...replaceVariableBillsStmts(userId, db, variable),
   ]);
   return found.length;
 }

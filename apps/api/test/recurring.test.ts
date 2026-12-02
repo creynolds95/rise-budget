@@ -313,3 +313,52 @@ describe('T32 late arrivals through sync', () => {
     expect(await spent()).toBe(1_549);
   });
 });
+
+describe('variable bills', () => {
+  const water = () =>
+    bridge([
+      {
+        id: 'metro',
+        name: 'Metro Credit',
+        reported: '2026-11-20',
+        txns: [
+          ['w1', '2026-06-17', 5_197, 'EXAMPLE UTILITY BILLING'],
+          ['w2', '2026-07-15', 9_511, 'EXAMPLE UTILITY BILLING'],
+          ['w3', '2026-08-19', 22_159, 'EXAMPLE UTILITY BILLING'],
+          ['w4', '2026-09-16', 7_804, 'EXAMPLE UTILITY BILLING'],
+          ['w5', '2026-10-21', 18_136, 'EXAMPLE UTILITY BILLING'],
+          ['w6', '2026-11-18', 9_020, 'EXAMPLE UTILITY BILLING'],
+        ],
+      },
+    ]);
+
+  it('lists a bill with a steady date and changing amounts, only on its own endpoint', async () => {
+    const s = await setup();
+    await runSync(env.DB, s.userId, water(), {
+      now: new Date('2026-11-20T20:00:00Z'),
+      since: '2026-06-01',
+    });
+    const variable = await s.api('GET', '/recurring/variable');
+    expect(variable.json).toHaveLength(1);
+    expect(variable.json[0]).toMatchObject({
+      nextExpectedDate: '2026-12-16', // the 3rd Wednesday
+      typicalAmountCents: 9_020,
+    });
+    // Nothing else reads it: not a recurring series, so not Surplus, the Recurring page or misses.
+    expect((await s.api('GET', '/recurring')).json).toEqual([]);
+  });
+
+  it('does not rewrite a variable bill that comes out the same', async () => {
+    const s = await setup();
+    const opts = { now: new Date('2026-11-20T20:00:00Z'), since: '2026-06-01' };
+    await runSync(env.DB, s.userId, water(), opts);
+    await env.DB.prepare("UPDATE variable_bill SET updated_at = 'MARK' WHERE user_id = ?1")
+      .bind(s.userId)
+      .run();
+    await runSync(env.DB, s.userId, water(), opts);
+    const row = await env.DB.prepare('SELECT updated_at FROM variable_bill WHERE user_id = ?1')
+      .bind(s.userId)
+      .first<{ updated_at: string }>();
+    expect(row?.updated_at).toBe('MARK');
+  });
+});

@@ -33,16 +33,18 @@ import {
 } from '../components/DashboardTiles';
 import {
   COMING_UP_CAP,
+  COMING_UP_DAYS,
   comingUpName,
   effectiveShown,
   paidMerchants,
   tileOrder,
   upcomingBills,
+  variableUpcoming,
 } from '../lib/dashboard';
 import { overBudgetItems } from '../lib/overBudget';
 import { useHeaderActions } from '../lib/headerActions';
 import { get } from '../lib/api';
-import { addMonths, shortDate } from '../lib/dates';
+import { addMonths, daysBetween, shortDate } from '../lib/dates';
 import { transitionClick } from '../lib/transition';
 import {
   useAccounts,
@@ -53,6 +55,7 @@ import {
   useMe,
   usePeriod,
   useRecurring,
+  useVariableBills,
   useSyncStatus,
   useToday,
   useTransactions,
@@ -154,6 +157,7 @@ export function Dashboard() {
   const last = usePeriod(addMonths(month, -1));
   const accounts = useAccounts();
   const recurring = useRecurring();
+  const variableBills = useVariableBills();
   const broken = useMissed(recurring.data);
   const surplus = useCashToPayday();
   const categories = useCategories();
@@ -207,17 +211,41 @@ export function Dashboard() {
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name;
   const paid = paidMerchants(surplus.data?.schedules ?? []);
   const lineName = (s: RecurringSeries) => comingUpName(catName(s.categoryId), merchantName(s));
-  const upcoming = (recurring.data ?? [])
-    .filter(
-      (s: RecurringSeries) =>
-        s.status !== 'ended' &&
-        !paid.has(s.merchantNormalized) &&
-        s.nextExpectedDate &&
-        s.nextExpectedDate >= today &&
-        s.nextExpectedDate.slice(0, 7) === month &&
-        s.expectedAmountCents > 0,
-    )
-    .sort((a, b) => (a.nextExpectedDate ?? '').localeCompare(b.nextExpectedDate ?? ''))
+  const plannedByCategory = new Map(p.categories.map((c) => [c.categoryId, c.plannedCents]));
+  const variableLines = variableUpcoming(
+    variableBills.data ?? [],
+    recurring.data ?? [],
+    plannedByCategory,
+    (date) => date >= today && date.slice(0, 7) === month,
+  ).map((v) => ({
+    key: v.id,
+    date: v.date,
+    cents: -v.cents,
+    name: comingUpName(
+      catName(v.categoryId),
+      merchantName({ merchantNormalized: v.merchantNormalized }),
+    ),
+  }));
+  const upcoming = [
+    ...(recurring.data ?? [])
+      .filter(
+        (s: RecurringSeries) =>
+          s.status !== 'ended' &&
+          !paid.has(s.merchantNormalized) &&
+          s.nextExpectedDate &&
+          s.nextExpectedDate >= today &&
+          s.nextExpectedDate.slice(0, 7) === month &&
+          s.expectedAmountCents > 0,
+      )
+      .map((s) => ({
+        key: s.id,
+        date: s.nextExpectedDate ?? '',
+        cents: s.expectedAmountCents,
+        name: lineName(s),
+      })),
+    ...variableLines,
+  ]
+    .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, COMING_UP_CAP);
   const recentTxns = (txns.data?.pages[0]?.items ?? []).slice(0, RECENT_TXNS);
   const reviewCount = queue.data?.count ?? 0;
@@ -326,16 +354,14 @@ export function Dashboard() {
           <ul className="mt-2 overflow-hidden rounded-card bg-surface px-4 shadow-soft">
             {upcoming.map((s) => (
               <li
-                key={s.id}
+                key={s.key}
                 className="flex min-h-12 items-center justify-between border-b border-hairline py-3"
               >
                 <span>
-                  {lineName(s)}
-                  <span className="ml-2 type-caption text-ink-faint">
-                    {shortDate(s.nextExpectedDate ?? '')}
-                  </span>
+                  {s.name}
+                  <span className="ml-2 type-caption text-ink-faint">{shortDate(s.date)}</span>
                 </span>
-                <MoneyText cents={s.expectedAmountCents} className="font-semibold" />
+                <MoneyText cents={s.cents} className="font-semibold" />
               </li>
             ))}
             {broken.map((s) => (
@@ -401,12 +427,28 @@ export function Dashboard() {
           period={p}
           expenseCarriedCents={expenseCarriedCents}
           over={over}
-          comingUp={upcomingBills(recurring.data ?? [], today, undefined, undefined, paid).map(
-            (b) => {
+          comingUp={[
+            ...upcomingBills(recurring.data ?? [], today, undefined, undefined, paid).map((b) => {
               const s = recurring.data?.find((r) => r.id === b.id);
               return { ...b, name: s ? lineName(s) : 'Bill' };
-            },
-          )}
+            }),
+            ...variableUpcoming(
+              variableBills.data ?? [],
+              recurring.data ?? [],
+              plannedByCategory,
+              (date) => date >= today && daysBetween(today, date) <= COMING_UP_DAYS,
+            ).map((v) => ({
+              id: v.id,
+              date: v.date,
+              cents: v.cents,
+              name: comingUpName(
+                catName(v.categoryId),
+                merchantName({ merchantNormalized: v.merchantNormalized }),
+              ),
+            })),
+          ]
+            .sort((a, b) => a.date.localeCompare(b.date) || a.cents - b.cents)
+            .slice(0, COMING_UP_CAP)}
           names={byId}
           month={month}
         />

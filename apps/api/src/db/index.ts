@@ -22,3 +22,4 @@ export * from './syncLog';
 export * from './activity';
 export * from './monthlyReport';
 export * from './savingsAssignments';
+export * from './variableBills';
