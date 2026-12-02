@@ -38,22 +38,23 @@ export function readBrand(env) {
   return { active: Boolean(name || initial), name: name || DEFAULT_NAME, initial, est };
 }
 
+// Static Fraunces instances at the optical size each piece of text is drawn at (see fonts/README.md).
+// The fontsource files are a single optical size, which draws a heavier, lower-contrast letter.
+const FONT_FILES = { crest: 'crest.ttf', name: 'name.ttf', est: 'est.ttf' };
 const fonts = {};
-function loadFont(weight) {
-  if (!fonts[weight]) {
-    const file = readFileSync(
-      require.resolve(`@fontsource/fraunces/files/fraunces-latin-${weight}-normal.woff`),
-    );
-    fonts[weight] = opentype.parse(
+function loadFont(kind) {
+  if (!fonts[kind]) {
+    const file = readFileSync(join(root, 'scripts', 'fonts', FONT_FILES[kind]));
+    fonts[kind] = opentype.parse(
       file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
     );
   }
-  return fonts[weight];
+  return fonts[kind];
 }
 
 /** The letter as an outline in the 100-unit crest box, centred on x=50 with its baseline at y=59. */
 export function glyphPath(initial) {
-  const font = loadFont(600);
+  const font = loadFont('crest');
   const size = 42;
   const glyph = font.charToGlyph(initial);
   if (!glyph || glyph.index === 0) return '';
@@ -151,8 +152,8 @@ export function startupLinks() {
 }
 
 /** Text as outlines, uppercased, with letter-spacing `track` (em), centred on x. Returns path data. */
-function textPath(text, { weight, size, track, cx, baseline }) {
-  const font = loadFont(weight);
+function textPath(text, { kind, size, track, cx, baseline }) {
+  const font = loadFont(kind);
   const scale = size / font.unitsPerEm;
   const glyphs = [...text.toUpperCase()].map((c) => font.charToGlyph(c));
   // CSS adds the spacing after every letter, including the last; text-indent balances it.
@@ -185,11 +186,11 @@ function startupPng({ w, h, r }, dark, { initial, name, est, active }) {
   let extra = '';
   if (active) {
     const nameTop = top + 200 + 24;
-    extra += `<path fill="${CREAM}" d="${textPath(name, { weight: 500, size: 20, track: 0.26, cx: mid, baseline: nameTop + 17 })}"/>`;
+    extra += `<path fill="${CREAM}" d="${textPath(name, { kind: 'name', size: 20, track: 0.26, cx: mid, baseline: nameTop + 17 })}"/>`;
     if (hasEst) {
       const ruleTop = nameTop + lines + 20;
       extra += `<rect x="${mid - 32}" y="${ruleTop}" width="64" height="1" fill="${GOLD}"/>`;
-      extra += `<path fill="${GOLD_TEXT}" d="${textPath(`Est. ${est}`, { weight: 400, size: 12, track: 0.32, cx: mid, baseline: ruleTop + 1 + 20 + 10 })}"/>`;
+      extra += `<path fill="${GOLD_TEXT}" d="${textPath(`Est. ${est}`, { kind: 'est', size: 12, track: 0.32, cx: mid, baseline: ruleTop + 1 + 20 + 10 })}"/>`;
     }
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${bg}"/>${crestSvg}${extra}</svg>`;
