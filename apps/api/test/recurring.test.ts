@@ -361,4 +361,18 @@ describe('variable bills', () => {
       .first<{ updated_at: string }>();
     expect(row?.updated_at).toBe('MARK');
   });
+
+  it("carries the owner's rename of the merchant, for Coming up to show", async () => {
+    const s = await setup();
+    await runSync(env.DB, s.userId, water(), {
+      now: new Date('2026-11-20T20:00:00Z'),
+      since: '2026-06-01',
+    });
+    const before = (await s.api('GET', '/recurring/variable')).json[0];
+    expect(before.merchantDisplay).toBeNull();
+    const path = `/merchants/${encodeURIComponent(before.merchantNormalized)}`;
+    const renamed = await s.api('PATCH', path, { displayName: 'Water bill' });
+    expect(renamed.status).toBe(200);
+    expect((await s.api('GET', '/recurring/variable')).json[0].merchantDisplay).toBe('Water bill');
+  });
 });

@@ -652,6 +652,8 @@ export const RecurringSeries = z.object({
   previousAmountCents: Cents.nullable().default(null),
   priceChangedOn: IsoDate.nullable().default(null),
   doubleChargedOn: IsoDate.nullable().default(null),
+  /** The owner's rename of this merchant, when there is one (added by the API on read). */
+  merchantDisplay: z.string().nullable().optional(),
 });
 export type RecurringSeries = z.infer<typeof RecurringSeries>;
 

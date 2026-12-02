@@ -186,9 +186,12 @@ describe('coming up: paid bills and names', () => {
     expect(set.size).toBe(0);
   });
   it('names a line by its category, else the bank name', () => {
-    expect(comingUpName('Mortgage', 'Benchmark Pmt Mtge Paymt')).toBe('Mortgage');
-    expect(comingUpName(undefined, 'Netflix')).toBe('Netflix');
-    expect(comingUpName('  ', 'Netflix')).toBe('Netflix');
+    expect(comingUpName(null, 'Mortgage', 'Benchmark Pmt Mtge Paymt')).toBe('Mortgage');
+    expect(comingUpName('Student loan', 'Student Loans', 'Dept Education Student LN')).toBe(
+      'Student loan',
+    );
+    expect(comingUpName(null, undefined, 'Netflix')).toBe('Netflix');
+    expect(comingUpName('  ', '  ', 'Netflix')).toBe('Netflix');
   });
 });
 
