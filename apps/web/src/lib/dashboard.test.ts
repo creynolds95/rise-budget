@@ -7,6 +7,7 @@ import {
   sectionRows,
   tileOrder,
   upcomingBills,
+  variableUpcoming,
 } from './dashboard';
 
 describe('dashboard tiles', () => {
@@ -188,5 +189,61 @@ describe('coming up: paid bills and names', () => {
     expect(comingUpName('Mortgage', 'Benchmark Pmt Mtge Paymt')).toBe('Mortgage');
     expect(comingUpName(undefined, 'Netflix')).toBe('Netflix');
     expect(comingUpName('  ', 'Netflix')).toBe('Netflix');
+  });
+});
+
+describe('variableUpcoming', () => {
+  const v = (id: string, categoryId: string | null, date: string, typical: number) => ({
+    id,
+    merchantNormalized: id,
+    categoryId,
+    typicalAmountCents: typical,
+    nextExpectedDate: date,
+  });
+  const always = () => true;
+  it("uses the category's planned amount when it holds only this bill", () => {
+    const out = variableUpcoming(
+      [v('water', 'util', '2026-12-16', 9000)],
+      [],
+      new Map([['util', 12000]]),
+      always,
+    );
+    expect(out[0]?.cents).toBe(-12000);
+  });
+  it('falls back to the typical amount when the category is shared or has no plan', () => {
+    const shared = variableUpcoming(
+      [v('water', 'util', '2026-12-16', 9000), v('energy', 'util', '2026-12-29', 20000)],
+      [],
+      new Map([['util', 30000]]),
+      always,
+    );
+    expect(shared.map((x) => x.cents)).toEqual([-9000, -20000]);
+    const none = variableUpcoming([v('gas', 'g', '2026-12-10', 5000)], [], new Map(), always);
+    expect(none[0]?.cents).toBe(-5000);
+  });
+  it('a fixed bill in the same category also counts as sharing it', () => {
+    const out = variableUpcoming(
+      [v('water', 'util', '2026-12-16', 9000)],
+      [
+        {
+          merchantNormalized: 'internet',
+          status: 'active',
+          categoryId: 'util',
+          expectedAmountCents: 7000,
+        },
+      ],
+      new Map([['util', 16000]]),
+      always,
+    );
+    expect(out[0]?.cents).toBe(-9000);
+  });
+  it('leaves out a merchant that already has a live fixed series, and dates outside the window', () => {
+    const out = variableUpcoming(
+      [v('a', null, '2026-12-16', 1000), v('b', null, '2027-03-01', 1000)],
+      [{ merchantNormalized: 'a', status: 'active', categoryId: null, expectedAmountCents: 1000 }],
+      new Map(),
+      (d) => d < '2027-01-01',
+    );
+    expect(out).toEqual([]);
   });
 });

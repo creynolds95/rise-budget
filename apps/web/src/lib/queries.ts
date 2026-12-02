@@ -101,6 +101,21 @@ export const useRecurring = (optional = false) =>
     staleTime: SLOW,
     ...(optional ? OPTIONAL_READ : {}),
   });
+/** A monthly bill whose amount changes but whose date has a pattern (Coming up only). */
+export interface VariableBillRow {
+  id: string;
+  merchantNormalized: string;
+  categoryId: string | null;
+  typicalAmountCents: number;
+  nextExpectedDate: string;
+}
+export const useVariableBills = () =>
+  useQuery({
+    queryKey: ['recurring', 'variable'],
+    queryFn: () => get<VariableBillRow[]>('/recurring/variable'),
+    staleTime: SLOW,
+    ...OPTIONAL_READ,
+  });
 export const useSyncStatus = () =>
   useQuery({ queryKey: ['sync'], queryFn: () => get<SyncStatus>('/sync/status') });
 export const useCashToPayday = (optional = false) =>

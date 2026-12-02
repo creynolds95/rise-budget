@@ -10,3 +10,4 @@ export * from './notices';
 export * from './inBalance';
 export * from './calendar';
 export * from './handAdded';
+export * from './variable';

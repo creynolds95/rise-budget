@@ -211,3 +211,55 @@ export function paidMerchants(
 export function comingUpName(categoryName: string | undefined, bankName: string): string {
   return categoryName?.trim() || bankName;
 }
+
+export interface VariableUpcoming {
+  id: string;
+  date: string;
+  /** Negative: a bill, the way it reads on screen. */
+  cents: number;
+  merchantNormalized: string;
+  categoryId: string | null;
+}
+
+/**
+ * Variable bills (amount changes, date has a pattern) due when `within` says so. The amount is
+ * the category's planned amount when that category holds only this one bill, since the owner
+ * sets it when the bill arrives; otherwise the typical amount from past charges. A merchant
+ * that still has a live fixed series is left to that series, never listed twice.
+ */
+export function variableUpcoming(
+  variable: readonly {
+    id: string;
+    merchantNormalized: string;
+    categoryId: string | null;
+    typicalAmountCents: number;
+    nextExpectedDate: string;
+  }[],
+  series: readonly Pick<
+    RecurringSeries,
+    'merchantNormalized' | 'status' | 'categoryId' | 'expectedAmountCents'
+  >[],
+  plannedByCategory: ReadonlyMap<string, number>,
+  within: (date: string) => boolean,
+): VariableUpcoming[] {
+  const live = new Set(series.filter((s) => s.status !== 'ended').map((s) => s.merchantNormalized));
+  const shared = new Map<string, number>();
+  for (const v of variable)
+    if (v.categoryId) shared.set(v.categoryId, (shared.get(v.categoryId) ?? 0) + 1);
+  for (const s of series)
+    if (s.status !== 'ended' && s.expectedAmountCents > 0 && s.categoryId)
+      shared.set(s.categoryId, (shared.get(s.categoryId) ?? 0) + 1);
+  return variable
+    .filter((v) => !live.has(v.merchantNormalized) && within(v.nextExpectedDate))
+    .map((v) => {
+      const planned =
+        v.categoryId && shared.get(v.categoryId) === 1 ? plannedByCategory.get(v.categoryId) : 0;
+      return {
+        id: v.id,
+        date: v.nextExpectedDate,
+        cents: -(planned && planned > 0 ? planned : v.typicalAmountCents),
+        merchantNormalized: v.merchantNormalized,
+        categoryId: v.categoryId,
+      };
+    });
+}
