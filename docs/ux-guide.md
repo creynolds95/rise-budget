@@ -1,14 +1,15 @@
-# Rise — UX behaviour guide
+# Reserve — UX behaviour guide
 
 How the app *looks, feels and operates*, written so another installable PWA can copy it. Scope is
 interaction and behaviour only: no colours, fonts or theme tokens, and no domain logic or maths.
 
 - **Part I: the portable kit.** Reusable interaction patterns with exact thresholds, timings and
   the reasoning behind them. Lift it whole.
-- **Part II: Rise screens.** How the kit is applied, screen by screen, by UI pattern.
+- **Part II: Reserve screens.** How the kit is applied, screen by screen, by UI pattern.
 - **Part III: porting checklist and dead ends.**
 
-Numbers are the shipped values. Where a number was tuned on a real device, it says so.
+The app is called **Reserve** in user-facing text; the name, initial and year are build-time
+config, never hard-coded. Numbers are the shipped values. Where a number was tuned on a real device, it says so.
 
 **Feel in one line:** calm, quick, forgiving. The common action is one tap; every action is
 undoable for a moment; nothing consequential happens without the person seeing it; the app never
@@ -53,6 +54,14 @@ lies about how fresh its data is.
   rubber-band of the chrome.
 - **Splash:** a static splash in the HTML covers parse/execute; React fades it out once mounted,
   held for a minimum visible time so it never flashes.
+  - **Launch images** are generated at build time so iOS never shows white before the page loads;
+    web fonts use `display=block` so text never swaps mid-splash.
+  - **Green is for the splash only.** The page background is the brand green only while the boot
+    screen exists (`html:has(#splash)`); once it is removed the app's own cream/canvas colour
+    shows. A permanent green page colour bled into the app behind its content.
+  - **Brand letters never swap fonts.** The crest letter is an outline baked in at build time
+    (drawn at the display optical size so hairlines stay thin), not live text that can fall back
+    mid-load.
 - **Updates:** auto-updating service worker, shell precached, SPA fallback excluded for `/api`.
   After a deploy the installed app may need a full close/reopen to pick up new HTML; show the
   running version in Settings, and serve a `no-store` version file.
@@ -357,15 +366,32 @@ centred, narrow column, no marketing copy. Success replaces history.
 ## Dashboard
 
 - Header action: a **sliders** button that opens a Customize sheet.
-- A vertical stack of **tiles** in a user-chosen order; each tile is a titled card, and the whole
-  card is a link (except interactive parts such as chart range chips). Tiles with nothing to show
-  render nothing.
-- Top-of-page **notes** (sync problems, stale accounts) can be dismissed per item; dismissal is
-  device-local and returns if the situation recurs.
-- An action tile (items to review) is a gold-edged row with a count and a plural-aware label, and
-  disappears at zero.
-- A "recent items" tile shows the last four rows then a quiet "Most recent" nav row.
-- First launch with no data replaces the dashboard with the setup guide once.
+- **Phone: one screen, no paging.** Top to bottom: **Surplus**, the **Review** call to action,
+  **Budget**, **Over budget**, **Accounts**, then the **Health panel**. Blocks left out in
+  Customize simply don't render, and a block with nothing to show renders nothing. A short window
+  scrolls; below ~700px tall the Health panel hides.
+- **Review** is a gold-edged row with a count and a plural-aware label; gone at zero.
+- **Over budget** is hidden when empty; three lines, the rest behind "Show N more".
+- **Coming up** is the quiet state of the page: it sits directly under Budget and appears **only
+  when nothing is over budget and nothing needs review**, so it never competes with a to-do.
+  - **Max 3 lines**, soonest first, within the next 14 days.
+  - **Name order:** the owner's renamed merchant, then the category name, then the tidied bank
+    name. Same order on every surface that lists the bill.
+  - **Hides a bill Surplus already sees as out of the balance** (paid, transaction not arrived
+    yet). Only bills hide this way, never a paycheck.
+  - Variable bills (nth weekday, date-window patterns) appear with their category's planned amount.
+  - Paychecks read as income, bills in the debt tone.
+- **Health panel:** one panel with **pill tabs, capped at 4** (Spending, Goals, Mortgage, Retire,
+  Debt; the saved order decides which). Tapping a tab's content opens its full page. The chosen
+  tab is remembered on the device.
+- **Section headers are bold** (semibold muted label), so each block reads as a section.
+- **Amounts: every line amount on the Dashboard is semibold, and every negative carries a minus**
+  (a bill reads −$25). Never rely on colour alone for direction.
+- Desktop shows the same tiles as a single column in the user-chosen order.
+- Top-of-page **notes** (sync problems, stale accounts, report ready, brief notes) can be dismissed
+  per item; dismissal is device-local and returns if the situation recurs.
+- A "recent items" tile (desktop) shows the last four rows then a quiet "Most recent" nav row.
+- First launch with no accounts replaces the dashboard with the setup guide once.
 - **Customize sheet:** every tile as a row: grip handle, name, switch. Reorder and toggle both save
   immediately; hidden tiles sort below shown ones.
 
@@ -401,14 +427,25 @@ centred, narrow column, no marketing copy. Success replaces history.
   is a pill: `‹ Sep`, month name centred (year only when not the current year), `Nov ›`; the forward
   button disables at the limit; choosing the current month clears the URL param.
 - Header action: ⋯ link to budget settings; back returns to the same month.
-- **Summary card:** two rows, each a label, "X planned", a fill bar, "$ done" and "remaining/over".
-- **Sections** (Income, Expenses): section title, a column-label row once, then collapsible groups.
-  Fixed 72px number columns so every row and group total align.
+- **Summary card:** Income and Expenses rows, each a label, "X planned", a fill bar, "$ done" and
+  "remaining/over". It and the **Savings tile** carry a **curved 4px gold left line** marking them
+  as *not budget lines*; a **gold hairline divider** under them separates them from the groups.
+  **Tapping Income opens the Paychecks detail** (a short picker when there are several income
+  categories). There is no Income group in the list, so income is never shown twice; income stays
+  taggable and keeps its full detail page.
+- **Savings tile:** a separate tile, never a row in the groups. Net deposits minus withdrawals; a
+  draw-down is drawn in the **debt (clay) tone, never red**. Opens the Savings detail, where a
+  withdrawal can be assigned to the category it funded.
+- **Expenses:** an **"Expenses" super header**, then the **Planned / Remaining** column labels
+  once, then collapsible groups. Fixed 72px number columns so every row and group total align.
+- **Group separation:** **32px between groups**; the group header is a 44px bar with a **bold,
+  dark, 14px** name (not the muted small-caps it was) so groups read as distinct blocks.
 - **Group header:** full-width 44px button, turning chevron, name, two totals; open by default,
   `aria-expanded`.
 - **Row:** emoji + name (link), a small glyph for a flag, a bordered **amount box** (72px; tap edits
   it in a full-height sheet), a **pill** with the remaining figure (muted at zero, tinted when over,
-  sign hidden), then a thin **rail** below. Name and rail are one link; box and pill are separate
+  sign hidden), then a thin **rail** below, with **4px more space between the pill and the rail** so the two
+  don't crowd. Name and rail are one link; box and pill are separate
   targets.
 - **Idle rows** collapse behind an eye-off row "Show N …" / "Collapse N …".
 - **+ Add category** is a quiet button → a small form sheet.
@@ -433,7 +470,8 @@ Name · Save` (Save reads "Saving…", disabled when invalid).
 
 ### Category detail
 Back names where you came from. Hero number with a month stepper. Facts rows (one is the shared
-edit box). A 12-month bar chart with the viewed month picked out. Related list with an "All N" row.
+edit box). A 12-month bar chart with the viewed month picked out; **tapping a bar selects that month without
+re-windowing**, so the 12 months stay anchored on the current month. Related list with an "All N" row.
 Manage zone at the bottom; destructive actions open a sheet that names the consequence. **Edit
 sheet:** name, emoji row that expands to a searchable 8-column grid plus "Or type any emoji", a
 group picker, and switches grouped under small headings.
@@ -473,6 +511,14 @@ group picker, and switches grouped under small headings.
   caption (status in a warm tone when stale), value (muted when negative); each row a nav row.
 - **Sync:** the **floater** (§6): "Syncing banks…" with spinner and indeterminate bar, then a
   result that fades; warnings persist until dismissed; runs on if you leave.
+  **A partial-run error names the bank or account behind it.** When the provider's error names
+  nothing, the message lists the banks that have stopped reporting (no refresh in 24h) plus the
+  usual fix, instead of a bare "something failed".
+- **Sync runs list** shows all of today's runs (minimum 10 rows). The
+  manual "Sync now" allowance is what remains of the rolling 24h limit after the scheduled runs
+  still to come, so a tap never starves the schedule.
+- Balances can update about a day before their transactions arrive, and investment accounts move
+  daily with no rows. Both are normal and are not shown as missing data.
 - **Detail:** hero; chart (dashed where estimated); a Summary group of edit rows that are **held
   until Save**; list of entries; Manage zone with separate Close and Delete sheets, each naming
   its consequence.
@@ -515,14 +561,14 @@ rows with switches and hints, choice lists (radio rows with a hint line), reorde
 and an add menu, rename/new sheets, and confirm sheets. Appearance applies immediately.
 
 ### App lock screen
-Full-screen dialog: logo, "Rise is locked", **Unlock** ("Waiting for passkey…") and, when a PIN
+Full-screen dialog: logo, "{App name} is locked", **Unlock** ("Waiting for passkey…") and, when a PIN
 exists, "Use PIN". Starts in PIN mode if a PIN exists and the device is offline. The PIN view shows
 "Enter your PIN" and dots, shakes on a wrong entry, submits on the last digit. While backgrounded
 the app is covered by the plain logo screen.
 
 ## First-run guide
 
-Bar `‹ Dashboard · Set up Rise` with Skip; four step pills (aria "Step N: title"), the current
+Bar `‹ Dashboard · Set up {App name}` with Skip; four step pills (aria "Step N: title"), the current
 step's label, title and short body, and **Go** buttons to the screen that does the work.
 
 ---
@@ -550,6 +596,17 @@ step's label, title and short body, and **Go** buttons to the screen that does t
 - A router that wraps navigation in a transition: the slide starts on the old screen.
 - Reinstall tests with a stale cached shell: the status-bar meta is read from the cached HTML;
   confirm the running version first.
+
+**Design lessons (recent)**
+- Brand colour on the page itself leaks. Scope it to the element that needs it (splash) and let
+  the app's own surface colour own everything else.
+- Anything the eye reads as "brand" (crest letter, wordmark) must not depend on a font loading.
+- A quiet section that appears only when nothing urgent does (Coming up) beats one more
+  permanent block; hide it rather than push the to-do list down.
+- Two sources for one number get reconciled by construction: Income lives in Summary only.
+- Overspend and draw-downs are a debt, not a failure: clay, a minus sign and a neutral word.
+- Cap lists (3 lines, 4 tabs) and put the rest behind one named control.
+- Layout ideas get a mockup first; a change never removes a capability (income stays taggable).
 
 **Test on device:** paused animation sampling for transitions, 4× CPU throttle, a stubbed
 `navigator.standalone`, a virtual WebAuthn authenticator, and a real iPhone for anything touching
