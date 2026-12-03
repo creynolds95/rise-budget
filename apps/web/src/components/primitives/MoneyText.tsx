@@ -29,7 +29,10 @@ export function MoneyText({
   balance?: boolean;
 } & FormatOptions) {
   return (
-    <span className={`money whitespace-nowrap ${TONE[tone]} ${className}`} data-cents={isDemo() ? undefined : cents}>
+    <span
+      className={`money whitespace-nowrap ${TONE[tone]} ${className}`}
+      data-cents={isDemo() ? undefined : cents}
+    >
       {balance ? formatBalance(cents, format) : formatCents(cents, format)}
     </span>
   );
