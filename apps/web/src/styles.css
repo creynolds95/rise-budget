@@ -668,3 +668,9 @@ html[data-content-slide='back'] .bar-ghost a[data-transition='back'] {
     animation: none;
   }
 }
+
+/* Demo mode: editable amount fields keep their real value but show dots, so nothing is lost. */
+html[data-demo] input[inputmode='decimal'],
+html[data-demo] input.money-input {
+  -webkit-text-security: disc;
+}

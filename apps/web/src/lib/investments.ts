@@ -1,3 +1,4 @@
+import { isDemo, PCT_MASK } from './demo';
 export type InvRange = '1W' | '1M' | '3M' | '6M' | 'YTD' | '1Y';
 export const INV_RANGES: InvRange[] = ['1W', '1M', '3M', '6M', 'YTD', '1Y'];
 
@@ -70,4 +71,5 @@ export function growthSeries(
   });
 }
 
-export const signedPct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}%`;
+export const signedPct = (n: number) =>
+  isDemo() ? PCT_MASK : `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}%`;

@@ -2,6 +2,8 @@
  * Money on screen. Integer cents in, strings out — no float ever touches an amount.
  * The minus sign is U+2212 so it has the same width as the plus sign in tabular figures.
  */
+import { isDemo, MONEY_MASK } from './demo';
+
 export const MINUS = '−';
 
 const group = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -15,6 +17,7 @@ export interface FormatOptions {
 
 export function formatCents(cents: number, opts: FormatOptions = {}): string {
   if (!Number.isSafeInteger(cents)) throw new TypeError(`Not integer cents: ${cents}`);
+  if (isDemo()) return MONEY_MASK;
   const abs = Math.abs(cents);
   const body = opts.whole
     ? `$${group(String(Math.floor((abs + 50) / 100)))}`

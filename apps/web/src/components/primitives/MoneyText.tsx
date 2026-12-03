@@ -1,3 +1,4 @@
+import { isDemo } from '../../lib/demo';
 import { formatBalance, formatCents, type FormatOptions } from '../../lib/money';
 
 const TONE = {
@@ -28,7 +29,7 @@ export function MoneyText({
   balance?: boolean;
 } & FormatOptions) {
   return (
-    <span className={`money whitespace-nowrap ${TONE[tone]} ${className}`} data-cents={cents}>
+    <span className={`money whitespace-nowrap ${TONE[tone]} ${className}`} data-cents={isDemo() ? undefined : cents}>
       {balance ? formatBalance(cents, format) : formatCents(cents, format)}
     </span>
   );

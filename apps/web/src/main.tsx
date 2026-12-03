@@ -2,12 +2,13 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { del, get, set } from 'idb-keyval';
-import { StrictMode } from 'react';
+import { Fragment, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { ApiError, onAuthChange } from './lib/api';
 import { AuthProvider } from './lib/auth';
+import { applyDemo, useDemo } from './lib/demo';
 import { installEdgeGuard, installNoZoom, installSelectOnFocus } from './lib/gestures';
 import { installKeyboardAvoidance } from './lib/keyboard';
 import './styles.css';
@@ -43,6 +44,7 @@ const persister = createAsyncStoragePersister({
   throttleTime: 2000,
 });
 
+applyDemo();
 installNoZoom();
 installEdgeGuard();
 installSelectOnFocus();
@@ -55,6 +57,16 @@ onAuthChange((signedIn) => {
   void persister.removeClient();
 });
 
+/** Remounts the screen when demo mode flips, so anything that cached a formatted amount redraws. */
+function DemoKeyed() {
+  const demo = useDemo();
+  return (
+    <Fragment key={String(demo)}>
+      <App />
+    </Fragment>
+  );
+}
+
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <PersistQueryClientProvider
@@ -66,7 +78,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
             renders the next screen inside flushSync and starts moving it straight after, and a
             transition would leave the old screen in place for the first part of the slide. */}
         <BrowserRouter useTransitions={false}>
-          <App />
+          <DemoKeyed />
         </BrowserRouter>
       </AuthProvider>
     </PersistQueryClientProvider>

@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BackLink } from '../components/BackLink';
+import { formatCents } from '../lib/money';
 import { PageBar } from '../lib/pageBar';
 import { GroupHeading, PageHeader } from '../components/PageHeader';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -26,6 +27,7 @@ import { useSwipeBack } from '../lib/gestures';
 import { transitionClick } from '../lib/transition';
 import { passkeyMessage } from '../lib/passkey';
 import { clearPin, hasPin, lockKeys, setPin, store as lockStore, validPin } from '../lib/lock';
+import { setDemo, useDemo } from '../lib/demo';
 import { getThemeSetting, setThemeSetting, type ThemeSetting } from '../lib/theme';
 import { RULE_FIELD as FIELD, RULE_TYPE as TYPE, RuleSheet } from '../components/RuleSheet';
 import { Button } from '../components/primitives/Button';
@@ -348,22 +350,30 @@ const THEME_CHOICES: { id: ThemeSetting; label: string; hint?: string }[] = [
 
 function AppearanceSection() {
   const [setting, setSetting] = useState<ThemeSetting>(getThemeSetting());
+  const demo = useDemo();
   return (
-    <Group title="Theme">
-      {THEME_CHOICES.map((c) => (
-        <RadioRow
-          key={c.id}
-          name="theme"
-          label={c.label}
-          hint={c.hint}
-          checked={setting === c.id}
-          onSelect={() => {
-            setThemeSetting(c.id);
-            setSetting(c.id);
-          }}
-        />
-      ))}
-    </Group>
+    <>
+      <Group title="Theme">
+        {THEME_CHOICES.map((c) => (
+          <RadioRow
+            key={c.id}
+            name="theme"
+            label={c.label}
+            hint={c.hint}
+            checked={setting === c.id}
+            onSelect={() => {
+              setThemeSetting(c.id);
+              setSetting(c.id);
+            }}
+          />
+        ))}
+      </Group>
+      <Group title="Demo mode">
+        <GroupRow label="Hide amounts" hint="Shows $••• for every amount, on this device only.">
+          <Toggle label="Hide amounts" on={demo} onChange={setDemo} />
+        </GroupRow>
+      </Group>
+    </>
   );
 }
 
@@ -531,7 +541,7 @@ function AccountAlertsGroup({ alerts }: { alerts: BalanceAlerts }) {
             .sort((x, y) => x - y)
             .map((c) => (
               <option key={c} value={c}>
-                {c === 0 ? 'Any' : `$${(c / 100).toLocaleString('en-US')}`}
+                {c === 0 ? 'Any' : formatCents(c, { whole: true })}
               </option>
             ))}
         </select>
