@@ -24,7 +24,7 @@ describe('demo mode', () => {
   it('masks amounts and percentages inside written text', () => {
     setDemo(true);
     expect(maskText('Spent $1,234.50 (up 12.5%) on food, -$40 under')).toBe(
-      'Spent $••• (up •••%) on food, $••• under',
+      'Spent $XXXX (up XX%) on food, $XXXX under',
     );
   });
 
