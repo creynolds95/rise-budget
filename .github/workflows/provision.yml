@@ -12,6 +12,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The Worker is named after the first label of its host; secrets belong to that Worker.
+      - name: Name the Worker from RISE_HOST
+        working-directory: apps/api
+        run: |
+          : "${RISE_HOST:?set the RISE_HOST repo secret}"
+          sed -i "s/^name = \"rise\"/name = \"${RISE_HOST%%.*}\"/" wrangler.toml
+        env:
+          RISE_HOST: ${{ secrets.RISE_HOST }}
       - name: Create D1 database
         working-directory: apps/api
         run: npx wrangler d1 create rise || echo "already exists"

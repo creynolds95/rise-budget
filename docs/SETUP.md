@@ -68,7 +68,7 @@ Replace them locally:
 | `RP_ID` | your Worker's host, e.g. `rise.<your-subdomain>.workers.dev` |
 | `RP_ORIGIN` | `https://` + the same host |
 
-Your workers.dev subdomain is shown in the Cloudflare dashboard under Workers & Pages.
+The deploy workflow names the Worker after the first label of `RISE_HOST`, so the host decides the Worker name. Your workers.dev subdomain is shown in the Cloudflare dashboard under Workers & Pages.
 Passkeys only work on the exact domain in `RP_ID`; get this wrong and sign-in fails.
 
 If your fork is public, don't commit these values. Deploy from GitHub Actions instead (below),

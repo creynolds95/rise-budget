@@ -5,7 +5,11 @@
  *   node --experimental-strip-types scripts/check-db.ts [--name Housing] [--remote]
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+
+// Worker name as CI wrote it into wrangler.toml (the first label of the host).
+const workerName = /^name = "([^"]+)"/m.exec(readFileSync('wrangler.toml', 'utf8'))?.[1] ?? 'rise';
 
 const { values } = parseArgs({
   options: {
@@ -39,7 +43,7 @@ if (values.errors) {
     },
     body: JSON.stringify({
       query: `query($a: String!, $since: Time!, $until: Time!) { viewer { accounts(filter: {accountTag: $a}) {
-        workersInvocationsAdaptive(limit: 100, filter: {scriptName: "rise", datetime_geq: $since, datetime_leq: $until}) {
+        workersInvocationsAdaptive(limit: 100, filter: {scriptName: "${workerName}", datetime_geq: $since, datetime_leq: $until}) {
           sum { requests errors subrequests } quantiles { cpuTimeP50 cpuTimeP99 }
           dimensions { status datetimeHour }
         } } } }`,
