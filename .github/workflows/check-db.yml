@@ -44,6 +44,8 @@ jobs:
             || { echo "RISE_HOST must be a bare host name, e.g. rise.example.workers.dev"; exit 1; }
           sed -i -e "s/00000000-0000-0000-0000-000000000000/$D1_DATABASE_ID/" \
             -e "s/rise\.example\.workers\.dev/$RISE_HOST/g" wrangler.toml
+          # The Worker is named after the first label of its host (e.g. reserve.<sub>.workers.dev).
+          sed -i "s/^name = \"rise\"/name = \"${RISE_HOST%%.*}\"/" wrangler.toml
         env:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           RISE_HOST: ${{ secrets.RISE_HOST }}
