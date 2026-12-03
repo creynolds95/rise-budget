@@ -1019,8 +1019,8 @@ function RulesSection() {
       {rules.isPending && <Skeleton className="mt-4 h-12 w-full" />}
       {rules.data?.length === 0 && (
         <p className="mt-6">
-          No rules yet. After you file the same merchant the same way three times, Reserve will offer
-          one.
+          No rules yet. After you file the same merchant the same way three times, Reserve will
+          offer one.
         </p>
       )}
       {SECTIONS.map(({ key, label }) => {
@@ -1558,8 +1558,8 @@ function TotpSetupSheet({ onClose }: { onClose: () => void }) {
       {done ? (
         <>
           <p className="text-ink-muted">
-            Set up. On the new device, open Reserve, choose “Use an authenticator code,” and enter your
-            email and the current code — then add its own passkey from Settings.
+            Set up. On the new device, open Reserve, choose “Use an authenticator code,” and enter
+            your email and the current code — then add its own passkey from Settings.
           </p>
           <Button className="mt-4 w-full" onClick={onClose}>
             Done
