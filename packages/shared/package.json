@@ -27,9 +27,9 @@
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "zod": "^4.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.11.0"
   }
 }
