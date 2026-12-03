@@ -1,6 +1,6 @@
 /**
  * The install's identity, as build-time config kept outside the repo. The repository ships a
- * neutral crest (no letter) named "Rise". When APP_NAME and/or APP_INITIAL are set (GitHub
+ * neutral crest (no letter) named "Reserve". When APP_NAME and/or APP_INITIAL are set (GitHub
  * Actions repository variables for the deploy, or the shell for a local build) the build
  * generates the shield-with-initial icons and uses the name for the manifest, page title, home
  * screen name and boot screen. Generated files go to a git-ignored folder; nothing personal is
@@ -14,7 +14,7 @@ import opentype from 'opentype.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-export const DEFAULT_NAME = 'Rise';
+export const DEFAULT_NAME = 'Reserve';
 const GREEN_DARK = '#203B2D';
 const GOLD = '#B5945B';
 const CREAM = '#F4EFE4';

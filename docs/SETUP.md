@@ -1,6 +1,6 @@
-# Setting up your own Rise
+# Setting up your own Reserve
 
-Rise is single-user: each person runs their own copy on their own Cloudflare account, with
+Reserve is single-user: each person runs their own copy on their own Cloudflare account, with
 their own SimpleFIN subscription. Nothing is shared with the original deployment.
 
 Cost: SimpleFIN Bridge is ~$15/yr. Cloudflare Workers, D1 and R2 fit the free tier at
@@ -28,7 +28,7 @@ which git ignores; the tracked `wrangler.toml` keeps its placeholders, so your f
   Actions (below) makes Sync fork the whole update.
 - **Is it all working?** Settings → Health lists the app version, bank connection, accounts,
   backup and database use, each with what to do when it isn't fine.
-- **Safe to re-run:** each step skips what exists. It refuses to touch a Rise that already
+- **Safe to re-run:** each step skips what exists. It refuses to touch a Reserve that already
   has a signed-in user, so it can't disturb an install in use.
 
 The numbered steps below are the same thing done by hand.
@@ -131,7 +131,7 @@ New users start in `America/Chicago`. Change the timezone in Settings if needed.
    This exchanges the single-use token for an access URL and saves it straight into the
    `SIMPLEFIN_ACCESS_URL` Worker secret. The URL is never printed. If the claim fails, make a
    new token; a token is burned once claimed or opened in a browser.
-3. In Rise: Accounts → **Sync**. Accounts appear on first sync. Check each account's kind
+3. In Reserve: Accounts → **Sync**. Accounts appear on first sync. Check each account's kind
    (loans are not always detected; set Account → Kind → Loan by hand).
 
 Notes:
@@ -139,7 +139,7 @@ Notes:
 - SimpleFIN refreshes each bank about once a day. "Nothing new" right after a sync is
   normal.
 - History depth varies by bank (often ~90 days on first connect).
-- If a bank shows "Auth required", re-link it inside SimpleFIN Bridge, not in Rise.
+- If a bank shows "Auth required", re-link it inside SimpleFIN Bridge, not in Reserve.
 
 ## 7. A second person (partner, same account)
 
@@ -152,14 +152,14 @@ Notes:
 One-time, about two minutes. After this, asking Claude "review the last week" reads the log
 directly (no export).
 
-1. In Rise: Settings › Your data › Claude › turn it on. Confirm with your passkey and copy the
+1. In Reserve: Settings › Your data › Claude › turn it on. Confirm with your passkey and copy the
    link (shown once; turning it on again replaces it).
-2. In claude.ai: Settings › Connectors › Add custom connector. Name it `Rise`, paste the link
+2. In claude.ai: Settings › Connectors › Add custom connector. Name it `Reserve`, paste the link
    as the URL, leave sign-in empty (the link is the secret), Add.
-3. Allow it where you want it: in a chat or project, open the connectors menu and switch Rise
+3. Allow it where you want it: in a chat or project, open the connectors menu and switch Reserve
    on. A project's threads can use it once it is enabled in that project; a cloud coding
    session only sees connectors enabled for that session.
-4. Ask: "Review my Rise activity for the last 7 days." Claude calls `review_activity`
+4. Ask: "Review my Reserve activity for the last 7 days." Claude calls `review_activity`
    (summary); say "go into detail" for every edit and sync decision.
 
 The connector is read-only and redacted (no names, merchants, notes or account numbers).
@@ -182,7 +182,7 @@ Actions on a private repo use paid minutes once the free allowance runs out.
 
 ### Your own name and icon (optional)
 
-By default the app is "Rise" with a neutral crest. To put your name and initial on the installed
+By default the app is "Reserve" with a neutral crest. To put your name and initial on the installed
 app (home-screen name, icons, favicon, boot and welcome screens), set two repository **variables**
 (Settings → Secrets and variables → Actions → Variables, not secrets):
 

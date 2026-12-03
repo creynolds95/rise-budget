@@ -74,7 +74,7 @@ describe('notices', () => {
       {
         key: 'inbalance:r1:2026-10-14',
         title: 'Loan hasn’t come through',
-        body: 'Your balance dropped $331.00 for it 10/14, but the transaction isn’t in Rise yet.',
+        body: 'Your balance dropped $331.00 for it 10/14, but the transaction isn’t in Reserve yet.',
         url: '/cash',
       },
       {

@@ -11,7 +11,9 @@ describe('passkeyMessage', () => {
     );
   });
   it('tells a device that already has a passkey to use it', () => {
-    expect(passkeyMessage(err('InvalidStateError'), 'No.')).toMatch(/already has a Rise passkey/);
+    expect(passkeyMessage(err('InvalidStateError'), 'No.')).toMatch(
+      /already has a Reserve passkey/,
+    );
     expect(
       passkeyMessage(err('Error', 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'), 'No.'),
     ).toMatch(/already has/);

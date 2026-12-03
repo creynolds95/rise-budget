@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { APP_TITLE } from '../lib/brand';
 import { isOnline } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import {
@@ -126,7 +127,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     >
       <img src="/favicon.svg" alt="" className="size-16 rounded-[18px] shadow-soft" />
       <h1 id="lock-title" className="mt-6 type-title">
-        Rise is locked
+        {APP_TITLE} is locked
       </h1>
       {mode === 'passkey' ? (
         <>

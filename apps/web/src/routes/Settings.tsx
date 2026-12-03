@@ -577,7 +577,7 @@ function PushGroup({ push }: { push: PushSettings }) {
     try {
       if (want) {
         const ok = await enablePush();
-        if (!ok) setNote('Notifications are blocked for Rise in this device’s settings.');
+        if (!ok) setNote('Notifications are blocked for Reserve in this device’s settings.');
         setOn(ok);
       } else {
         await disablePush();
@@ -604,7 +604,7 @@ function PushGroup({ push }: { push: PushSettings }) {
         footer={
           note ??
           (support === 'install'
-            ? 'Add Rise to your Home Screen, then open it from there to turn this on.'
+            ? 'Add Reserve to your Home Screen, then open it from there to turn this on.'
             : support === 'no'
               ? 'This browser can’t receive notifications.'
               : undefined)
@@ -1012,15 +1012,15 @@ function RulesSection() {
   return (
     <>
       <p className="text-ink-muted">
-        A rule files matching transactions automatically, ahead of any guess. Rise only makes one
+        A rule files matching transactions automatically, ahead of any guess. Reserve only makes one
         when you say yes.
       </p>
       {error && <p className="mt-2 text-clay">{error}</p>}
       {rules.isPending && <Skeleton className="mt-4 h-12 w-full" />}
       {rules.data?.length === 0 && (
         <p className="mt-6">
-          No rules yet. After you file the same merchant the same way three times, Rise will offer
-          one.
+          No rules yet. After you file the same merchant the same way three times, Reserve will
+          offer one.
         </p>
       )}
       {SECTIONS.map(({ key, label }) => {
@@ -1182,8 +1182,8 @@ function SyncSection() {
       <p className="mt-1 font-semibold">{mode ? MODE[mode] : '…'}</p>
       <p className="mt-1 text-ink-muted">
         {mode === 'off'
-          ? 'Rise will pull from your banks on a schedule once SimpleFIN is connected. It can only read; it can never move money.'
-          : 'Rise syncs automatically at the times below. It can only read; it can never move money.'}
+          ? 'Reserve will pull from your banks on a schedule once SimpleFIN is connected. It can only read; it can never move money.'
+          : 'Reserve syncs automatically at the times below. It can only read; it can never move money.'}
       </p>
       {mode !== 'off' && (
         <Button className="mt-4" disabled={run.isPending || !mode} onClick={() => run.mutate()}>
@@ -1558,8 +1558,8 @@ function TotpSetupSheet({ onClose }: { onClose: () => void }) {
       {done ? (
         <>
           <p className="text-ink-muted">
-            Set up. On the new device, open Rise, choose “Use an authenticator code,” and enter your
-            email and the current code — then add its own passkey from Settings.
+            Set up. On the new device, open Reserve, choose “Use an authenticator code,” and enter
+            your email and the current code — then add its own passkey from Settings.
           </p>
           <Button className="mt-4 w-full" onClick={onClose}>
             Done
@@ -1569,7 +1569,7 @@ function TotpSetupSheet({ onClose }: { onClose: () => void }) {
         <>
           <p className="text-ink-muted">
             Scan or enter this into an authenticator app (Google Authenticator, 1Password, Apple
-            Passwords) on any device — including a phone that will use Rise on its own.
+            Passwords) on any device — including a phone that will use Reserve on its own.
           </p>
           {error && <p className="mt-2 text-clay">{error}</p>}
           <Button className="mt-4 w-full" disabled={busy} onClick={() => void start()}>

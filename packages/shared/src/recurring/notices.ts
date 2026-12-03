@@ -130,7 +130,7 @@ export function notices(input: NoticeInputs, prefs: PushSettings): Notice[] {
       out.push({
         key: `inbalance:${b.id}:${b.dueOn}`,
         title: `${b.name} hasn’t come through`,
-        body: `Your balance dropped ${dollars(b.amountCents)} for it ${b.seenOn.slice(5).replace('-', '/')}, but the transaction isn’t in Rise yet.`,
+        body: `Your balance dropped ${dollars(b.amountCents)} for it ${b.seenOn.slice(5).replace('-', '/')}, but the transaction isn’t in Reserve yet.`,
         url: '/cash',
       });
     if (b.twice)

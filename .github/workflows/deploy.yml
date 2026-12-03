@@ -38,7 +38,15 @@ jobs:
             -e "s/rise\.example\.workers\.dev/$RISE_HOST/g" wrangler.toml
           # The Worker is named after the first label of its host (e.g. reserve.<sub>.workers.dev).
           sed -i "s/^name = \"rise\"/name = \"${RISE_HOST%%.*}\"/" wrangler.toml
+          # The passkey and authenticator-app display name follows APP_NAME when it is set (plain
+          # characters only, so it can't break the TOML); otherwise wrangler.toml's "Reserve" stays.
+          if [ -n "$APP_NAME" ]; then
+            printf '%s' "$APP_NAME" | grep -Eq '^[A-Za-z0-9 .&'"'"'-]{1,40}$' \
+              || { echo "APP_NAME may only use letters, digits, spaces and . & ' -"; exit 1; }
+            sed -i "s/^RP_NAME = .*/RP_NAME = \"$APP_NAME\"/" wrangler.toml
+          fi
         env:
+          APP_NAME: ${{ vars.APP_NAME }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           RISE_HOST: ${{ secrets.RISE_HOST }}
       # The owner's name and initial are repository variables (not secrets, not in the repo);

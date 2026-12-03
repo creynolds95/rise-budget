@@ -17,7 +17,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     Promise.all([
       Promise.resolve(badge).catch(() => {}),
-      self.registration.showNotification(n.title || 'Rise', {
+      self.registration.showNotification(n.title || 'Reserve', {
         body: n.body || '',
         icon: '/icon-192.png',
         data: { url: n.url || '/' },

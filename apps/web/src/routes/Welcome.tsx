@@ -46,7 +46,7 @@ function BanksStep() {
       <>
         <p>
           Link your banks in SimpleFIN Bridge, then claim its setup token from the computer you
-          installed Rise from: <code className="type-caption">pnpm simplefin:claim --yes</code>
+          installed Reserve from: <code className="type-caption">pnpm simplefin:claim --yes</code>
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Go to="/settings/sync">Bank connection</Go>
@@ -143,7 +143,7 @@ export function Welcome() {
     <DetailPage
       header={{
         back: { label: 'Dashboard', to: '/' },
-        title: 'Set up Rise',
+        title: 'Set up Reserve',
         action: (
           <button
             type="button"

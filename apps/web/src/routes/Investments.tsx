@@ -96,7 +96,7 @@ export function Investments({ compact = false }: { compact?: boolean } = {}) {
         </div>
         {shortHistory && firstDate && (
           <p className="mt-2 type-caption text-ink-faint">
-            Showing since {shortDate(firstDate)}, the first balance Rise saw.
+            Showing since {shortDate(firstDate)}, the first balance Reserve saw.
           </p>
         )}
         {q.data.sp500 === null && (

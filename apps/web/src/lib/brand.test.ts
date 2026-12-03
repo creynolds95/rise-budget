@@ -3,7 +3,7 @@ import { readBrand } from '../../scripts/brand.mjs';
 
 describe('readBrand', () => {
   it('is inactive with nothing set, so the neutral build is untouched', () => {
-    expect(readBrand({})).toEqual({ active: false, name: 'Rise', initial: '', est: '' });
+    expect(readBrand({})).toEqual({ active: false, name: 'Reserve', initial: '', est: '' });
   });
   it('takes the initial from the name when only the name is set', () => {
     expect(readBrand({ APP_NAME: ' Acme Reserve ' })).toEqual({
@@ -19,7 +19,7 @@ describe('readBrand', () => {
   it('builds an icon set with only an initial', () => {
     expect(readBrand({ APP_INITIAL: 'z' })).toEqual({
       active: true,
-      name: 'Rise',
+      name: 'Reserve',
       initial: 'Z',
       est: '',
     });

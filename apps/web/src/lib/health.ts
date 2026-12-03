@@ -89,7 +89,7 @@ function banksCheck({ sync, accounts, tz }: HealthInput): HealthCheck {
       title,
       ok: false,
       text: attention.map((e) => e.message).join(' '),
-      fix: 'Sign in to that bank again inside SimpleFIN Bridge (not in Rise).',
+      fix: 'Sign in to that bank again inside SimpleFIN Bridge (not in Reserve).',
       to,
     };
   }
@@ -173,7 +173,7 @@ function databaseCheck({ usage }: HealthInput): HealthCheck {
         title,
         ok: false,
         text: heavy.text,
-        fix: 'Rise may pause until the free allowance resets at midnight UTC.',
+        fix: 'Reserve may pause until the free allowance resets at midnight UTC.',
         to,
       }
     : { key: 'database', title, ok: true, text: 'Well within the free allowance.', to };
