@@ -369,7 +369,7 @@ function AppearanceSection() {
         ))}
       </Group>
       <Group title="Demo mode">
-        <GroupRow label="Hide amounts" hint="Shows $••• for every amount, on this device only.">
+        <GroupRow label="Hide amounts" hint="Shows $XXXX for every amount, on this device only.">
           <Toggle label="Hide amounts" on={demo} onChange={setDemo} />
         </GroupRow>
       </Group>

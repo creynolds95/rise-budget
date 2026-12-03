@@ -198,7 +198,7 @@ function monthAhead(month: string): string {
   return monthName(m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`, false);
 }
 
-const FIGURE = /(-?\$[\d,]+(?:\.\d+)?|\$•••|•••%|-?\d+(?:\.\d+)?%|\d+°F)/g;
+const FIGURE = /(-?\$[\d,]+(?:\.\d+)?|\$XXXX|XX%|-?\d+(?:\.\d+)?%|\d+°F)/g;
 
 /** Text with its dollar, percent and temperature figures set in bold tabular numerals. */
 function Rich({ text }: { text: string }) {

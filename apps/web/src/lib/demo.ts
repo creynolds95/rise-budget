@@ -8,9 +8,9 @@ import { useSyncExternalStore } from 'react';
 const KEY = 'reserve-demo';
 
 /** Fixed width, so a screen's layout is the same with demo mode on or off. */
-export const MASK = '•••';
+export const MASK = 'XXXX';
 export const MONEY_MASK = `$${MASK}`;
-export const PCT_MASK = `${MASK}%`;
+export const PCT_MASK = 'XX%';
 
 function read(): boolean {
   try {
