@@ -514,9 +514,9 @@ group picker, and switches grouped under small headings.
   **A partial-run error names the bank or account behind it.** When the provider's error names
   nothing, the message lists the banks that have stopped reporting (no refresh in 24h) plus the
   usual fix, instead of a bare "something failed".
-- **Sync runs list** shows all of today's runs in the owner's time zone (minimum 10 rows). The
+- **Sync runs list** shows all of today's runs (minimum 10 rows). The
   manual "Sync now" allowance is what remains of the rolling 24h limit after the scheduled runs
-  still to come, so a tap never starves the schedule; the screen states the number left.
+  still to come, so a tap never starves the schedule.
 - Balances can update about a day before their transactions arrive, and investment accounts move
   daily with no rows. Both are normal and are not shown as missing data.
 - **Detail:** hero; chart (dashed where estimated); a Summary group of edit rows that are **held
