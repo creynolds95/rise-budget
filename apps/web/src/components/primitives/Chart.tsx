@@ -12,6 +12,7 @@ import {
   type Range,
 } from '../../lib/chart';
 import { series } from '../../design/tokens';
+import { isDemo, MONEY_MASK } from '../../lib/demo';
 import { formatCents } from '../../lib/money';
 
 const W = 320;
@@ -298,7 +299,7 @@ export function Chart(
               className="type-caption absolute left-0 -translate-y-1/2 bg-surface pr-1 text-ink-faint"
               style={{ top: `${(zeroAt / H) * 100}%` }}
             >
-              $0
+              {isDemo() ? MONEY_MASK : '$0'}
             </span>
           )}
         </div>

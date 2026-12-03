@@ -1,3 +1,4 @@
+import { isDemo, MONEY_MASK } from './demo';
 /** Chart geometry (DESIGN-SYSTEM.md §7): pure, so the dashed-when-inferred rule is testable. */
 export interface LinePoint {
   cents: number;
@@ -296,6 +297,7 @@ export function niceTicks(maxCents: number): number[] {
 
 /** "$2K", "$12K", "$1.5M": axis labels, whole dollars below a thousand. */
 export function axisLabel(cents: number): string {
+  if (isDemo()) return MONEY_MASK;
   const d = cents / 100;
   if (d >= 1_000_000) return `$${+(d / 1_000_000).toFixed(1)}M`;
   if (d >= 1_000) return `$${+(d / 1_000).toFixed(1)}K`;

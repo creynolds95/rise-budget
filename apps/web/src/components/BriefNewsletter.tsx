@@ -16,6 +16,7 @@ import { monthName } from '../lib/dates';
 import { formatCents } from '../lib/money';
 import { MonthlyReportBody } from './MonthlyReportBody';
 import { Icon } from './primitives/Icon';
+import { isDemo, maskText, PCT_MASK } from '../lib/demo';
 import { MoneyText } from './primitives/MoneyText';
 import { Sheet } from './primitives/Sheet';
 import {
@@ -197,21 +198,23 @@ function monthAhead(month: string): string {
   return monthName(m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`, false);
 }
 
-const FIGURE = /(-?\$[\d,]+(?:\.\d+)?|-?\d+(?:\.\d+)?%|\d+°F)/g;
+const FIGURE = /(-?\$[\d,]+(?:\.\d+)?|\$•••|•••%|-?\d+(?:\.\d+)?%|\d+°F)/g;
 
 /** Text with its dollar, percent and temperature figures set in bold tabular numerals. */
 function Rich({ text }: { text: string }) {
   return (
     <>
-      {text.split(FIGURE).map((part, i) =>
-        i % 2 === 1 ? (
-          <b key={i} className="money font-semibold">
-            {part}
-          </b>
-        ) : (
-          part
-        ),
-      )}
+      {maskText(text)
+        .split(FIGURE)
+        .map((part, i) =>
+          i % 2 === 1 ? (
+            <b key={i} className="money font-semibold">
+              {part}
+            </b>
+          ) : (
+            part
+          ),
+        )}
     </>
   );
 }
@@ -437,7 +440,8 @@ function PeerTable({ d, peerGroup }: { d: ReportData; peerGroup: string }) {
   );
 }
 
-const signed = (bp: number) => `${bp >= 0 ? '+' : '−'}${(Math.abs(bp) / 100).toFixed(1)}%`;
+const signed = (bp: number) =>
+  isDemo() ? PCT_MASK : `${bp >= 0 ? '+' : '−'}${(Math.abs(bp) / 100).toFixed(1)}%`;
 
 /** Three tiles of outside price readings, each with the month it is as of. */
 function PriceTiles({ d }: { d: ReportData }) {

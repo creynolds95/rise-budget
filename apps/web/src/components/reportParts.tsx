@@ -1,6 +1,7 @@
 import type { MonthlyReport, ReportCategory, ReportData, ReportSection } from '@rise/shared/report';
 import { createContext, useContext } from 'react';
 import { formatCents } from '../lib/money';
+import { isDemo, PCT_MASK } from '../lib/demo';
 import { monthName } from '../lib/dates';
 import { Button } from './primitives/Button';
 import { MoneyText } from './primitives/MoneyText';
@@ -86,7 +87,7 @@ export function SourcesLine({ sources }: { sources: ReportData['sources'] }) {
   );
 }
 
-export const pct = (bp: number) => `${(bp / 100).toFixed(1)}%`;
+export const pct = (bp: number) => (isDemo() ? PCT_MASK : `${(bp / 100).toFixed(1)}%`);
 
 const THUMB_LABEL = { up: 'Helpful', down: 'Not helpful' } as const;
 
