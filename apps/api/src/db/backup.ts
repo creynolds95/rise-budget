@@ -86,7 +86,7 @@ export async function dumpDatabase(db: D1Database, now: Date): Promise<string> {
     : [];
 
   return [
-    `-- Rise backup, ${now.toISOString()}. Restore into an EMPTY database:`,
+    `-- Reserve backup, ${now.toISOString()}. Restore into an EMPTY database:`,
     '--   wrangler d1 execute <database> --remote --file=<this file>',
     'PRAGMA defer_foreign_keys = TRUE;',
     ...tables.map((t) => `${t.sql};`),

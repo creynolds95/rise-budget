@@ -218,7 +218,7 @@ export function NetWorthSection({ to }: { to?: string } = {}) {
         </p>
         {first && last && first.date === last.date && (
           <p className="mt-1 text-ink-muted">
-            History starts {shortDate(first.date)}, the first balance Rise saw.
+            History starts {shortDate(first.date)}, the first balance Reserve saw.
           </p>
         )}
         {first && last && first.date !== last.date && (

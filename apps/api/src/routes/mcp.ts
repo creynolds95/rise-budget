@@ -145,7 +145,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'review_activity',
     description:
-      'The owner’s on-demand review of how Rise has been behaving: when each bank synced and what it returned (counts, latency, errors), when transactions arrived, every edit the owner made (category, splits, plan, accounts, settings; before/after, never notes or names), and app performance (API and browser latency, error rates, slow queries). Start here for "how is it going", "what changed", "why is it slow" or any sync, pending or Surplus question; use mode detail only to drill into specifics.',
+      'The owner’s on-demand review of how Reserve has been behaving: when each bank synced and what it returned (counts, latency, errors), when transactions arrived, every edit the owner made (category, splits, plan, accounts, settings; before/after, never notes or names), and app performance (API and browser latency, error rates, slow queries). Start here for "how is it going", "what changed", "why is it slow" or any sync, pending or Surplus question; use mode detail only to drill into specifics.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -170,7 +170,7 @@ export const TOOLS: Tool[] = [
 ];
 
 const INSTRUCTIONS =
-  'Rise is the owner’s personal budget. Read-only. Money is integer cents; on transactions a ' +
+  'Reserve is the owner’s personal budget. Read-only. Money is integer cents; on transactions a ' +
   'positive amount is money out and a negative one is money in. The budget rolls over: a ' +
   'category’s carry is what was left (or overspent) the month before. Surplus is cash on hand ' +
   'until the next paycheck, not leftover income.';

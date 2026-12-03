@@ -40,7 +40,7 @@ export function renderError(err: Error, c: Context) {
     return c.json(
       errorBody(
         'DB_LIMIT',
-        'Rise has used its free daily database allowance. It resets at 7 pm Central.',
+        'Reserve has used its free daily database allowance. It resets at 7 pm Central.',
       ),
       503,
     );

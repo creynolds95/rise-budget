@@ -34,7 +34,7 @@ push.post('/test', async (c) => {
   const sent = await deliver(
     c.get('userId'),
     c.env.DB,
-    { title: 'Rise', body: 'Alerts are on for this device.', url: '/settings' },
+    { title: 'Reserve', body: 'Alerts are on for this device.', url: '/settings' },
     new Date(),
   );
   if (sent === 0) throw new AppError(409, 'CONFLICT', 'No device took the test alert');

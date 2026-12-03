@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { APP_TITLE } from '../lib/brand';
 import { MOTION_EASE, MOTION_IN_MS, MOTION_OUT_MS } from '../lib/motion';
 import { lockScroll } from '../lib/scrollLock';
 
@@ -77,7 +78,7 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         }}
       >
         <span className="gutter pt-4 pb-5 font-serif text-4xl tracking-tight text-sage-700">
-          Rise
+          {APP_TITLE}
         </span>
         <ul className="flex flex-col border-t border-hairline">
           {MENU_ITEMS.map((i) => (

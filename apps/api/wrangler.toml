@@ -39,7 +39,7 @@ enabled = true
 # Placeholders: CI swaps in the RISE_HOST secret (see docs/SETUP.md).
 RP_ID = "rise.example.workers.dev"
 RP_ORIGIN = "https://rise.example.workers.dev"
-RP_NAME = "Rise"
+RP_NAME = "Reserve"
 # Secrets (never here): JWT_SECRET, TOTP_KEY, SIMPLEFIN_ACCESS_URL (`pnpm simplefin:claim`),
 # SIMPLEFIN_OWNER_EMAIL (whose data the scheduled sync writes; a secret so it stays out of
 # this public repo) —

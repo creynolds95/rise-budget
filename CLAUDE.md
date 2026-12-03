@@ -1,4 +1,4 @@
-# Rise — project instructions
+# Reserve — project instructions
 
 Personal budgeting tool. Single user. Installable PWA on Cloudflare Workers + D1.
 

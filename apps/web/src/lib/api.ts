@@ -224,7 +224,7 @@ export async function api<T>(
         "Saved on this device. It sends when you're back online.",
       );
     }
-    throw new ApiError(0, 'OFFLINE', "Can't reach Rise right now. Check your connection.", e);
+    throw new ApiError(0, 'OFFLINE', "Can't reach Reserve right now. Check your connection.", e);
   }
   if (res.status === 401 && !path.startsWith('/auth/') && (await refresh())) {
     res = await send(method, path, body, o);
@@ -244,7 +244,7 @@ export async function api<T>(
       res.status,
       'UNKNOWN',
       res.ok
-        ? 'Rise sent back something unexpected. Try again.'
+        ? 'Reserve sent back something unexpected. Try again.'
         : "That didn't go through. Try again.",
     );
   }

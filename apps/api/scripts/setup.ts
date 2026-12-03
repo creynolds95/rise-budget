@@ -150,7 +150,7 @@ if (databaseId) {
   if (existingUsers > 0 && !(flags['new-link'] && registeredPasskeys === 0)) {
     fail(
       registeredPasskeys > 0
-        ? 'This Cloudflare account already has a Rise in use (a user with a passkey). Setup ' +
+        ? 'This Cloudflare account already has a Reserve install in use (a user with a passkey). Setup ' +
             'only creates new installs, so it stopped without changing anything.'
         : 'Your user exists but no passkey is registered yet. Run `pnpm rise:setup --new-link` ' +
             'for a fresh sign-up link.',
@@ -163,7 +163,7 @@ let email = '';
 let name = '';
 if (existingUsers === 0) {
   step('About you');
-  email = await ask('Your email (your sign-in name; Rise never emails it)');
+  email = await ask('Your email (your sign-in name; Reserve never emails it)');
   if (!/^[^\s@]+@[^\s@]+$/.test(email)) fail('That does not look like an email address.');
   name = await ask('Your first name', 'Me');
 }
@@ -239,7 +239,7 @@ if (!flags.host && !dryRun) {
   renderConfig();
   write('npx', ['wrangler', 'deploy', '-c', LOCAL_NAME]);
 }
-note(`Rise is at https://${host}`);
+note(`Reserve is at https://${host}`);
 
 // ── 4. Secrets and your user ────────────────────────────────────────────────────────────
 step('Secrets and your account');

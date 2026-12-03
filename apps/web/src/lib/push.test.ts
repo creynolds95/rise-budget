@@ -7,7 +7,7 @@ const win = (ua: string, standalone: boolean) => ({
 });
 
 describe('push support', () => {
-  it('asks iPhone to add Rise to the Home Screen first', () => {
+  it('asks iPhone to add Reserve to the Home Screen first', () => {
     expect(pushSupport(win('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', false))).toBe('install');
   });
 

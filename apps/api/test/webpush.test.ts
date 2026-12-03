@@ -22,7 +22,7 @@ describe('Web Push (RFC 8291 / 8292)', () => {
     const b = await browser();
     const body = await encryptPayload(
       { endpoint: 'https://push.example/x', p256dh: b.p256dh, auth: b.authB64 },
-      '{"title":"Rise"}',
+      '{"title":"Reserve"}',
     );
     const salt = body.slice(0, 16);
     expect(new DataView(body.buffer, body.byteOffset).getUint32(16)).toBe(4096);
@@ -48,7 +48,7 @@ describe('Web Push (RFC 8291 / 8292)', () => {
       await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, key, body.slice(86)),
     );
     expect(plain.at(-1)).toBe(2);
-    expect(new TextDecoder().decode(plain.slice(0, -1))).toBe('{"title":"Rise"}');
+    expect(new TextDecoder().decode(plain.slice(0, -1))).toBe('{"title":"Reserve"}');
   });
 
   it('signs a VAPID token the public key verifies, for the push service origin', async () => {
