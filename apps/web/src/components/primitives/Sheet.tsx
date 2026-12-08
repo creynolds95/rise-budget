@@ -355,9 +355,11 @@ export function Sheet({
       {standIn}
       <div
         // Pinned to the visual viewport (not innerHeight arithmetic, which is off in the installed
-        // app), so the layer reaches the keyboard and the page behind never shows under the sheet.
+        // app) plus the accessory bar iOS floats below it, so the layer reaches the keyboard and the page behind never shows under the sheet.
         style={
-          keyboard && view ? { top: view.top, height: view.height, bottom: 'auto' } : undefined
+          keyboard && view
+            ? { top: view.top, height: view.height + INPUT_BAR, bottom: 'auto' }
+            : undefined
         }
         className="fixed inset-0 z-40 flex items-end justify-center md:items-center"
       >
@@ -377,7 +379,7 @@ export function Sheet({
           style={
             view
               ? {
-                  maxHeight: keyboard ? `${view.height - 12}px` : `${room * 0.92}px`,
+                  maxHeight: keyboard ? `${view.height + INPUT_BAR - 12}px` : `${room * 0.92}px`,
                   ...(keyboard ? { paddingBottom: INPUT_BAR } : {}),
                 }
               : undefined
