@@ -92,7 +92,7 @@ jobs:
       # Last look before the code goes live: production's planner, after any migration, on
       # every statement CI's tests ran. Reads no rows; skipped (with a warning) when the daily
       # D1 allowance is spent or there's no catalog (a manual run).
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: github.event_name == 'workflow_run'
         continue-on-error: true
         with:
