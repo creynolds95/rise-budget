@@ -19,6 +19,7 @@ import { ReportOutside, ReportSource, type OutsidePrice, type OutsideRate } from
 import {
   REPORT_CONFIG,
   ReportGas,
+  ReportHomeValue,
   ReportWeather,
   ReportYoy,
   changeBp,
@@ -152,6 +153,8 @@ export const ReportData = z.object({
     /** Net worth at the end of each of the last months, this one last. */
     trendCents: z.array(Cents).max(12).default([]),
   }),
+  /** The home's value, only when notable (see notableHomeValue); null otherwise. */
+  homeValue: ReportHomeValue.nullable().default(null),
   goals: z.array(ReportGoal),
   whatsNew: z.array(z.object({ date: z.string(), text: z.string() })),
   /** Notable changes against the same month last year; empty when none stand out. */
@@ -553,7 +556,7 @@ saving: the savings rate against its recent average, the goal (goalPct) and the 
 spending: the biggest movers against the household's own recent months, fixed categories included when they changed (movers, spikes, overBudget, budgetVariable). Lead with what tells a story. Put the reason on the mover it explains: weather for power, gas, water and utilities when the weather clearly shifted (use the weather comparisons), the regional gas price for fuel. Fixed bills are not compared against plan: the owner sets their plan to the exact amount. Mention a year-over-year swing (yoy) only when it is truly notable. If prevSparse is true, last month has far fewer transactions: say the comparison is rough.
 peers: how the household sits against a fair peer group, only when outside.peerGroups holds a group that fits (children and the profile first, then income) and the comparison tells something. Say plainly which group it is, that it is a survey average and not a matched household, and always give the household's own history first. Set peerGroup to that group's name copied exactly, or "" when you compared with none. Leave the whole block empty when no group fits.
 prices: what prices did, only from input.outside and the gas and weather comparisons, to explain a line the household actually has (groceries, fuel, utilities, dining out, mortgage rate, home prices). It trails the month by about a month: say "latest available: <latestAvailable>" the first time and quote each asOf label. Quote figures exactly as given. Leave the block empty when outside is absent.
-quickHits: up to five bullets, each opening with the key phrase in lead (two to six words, such as "Mortgage steady" or "Two goals on track") and one short sentence of text. Use them for what the sections do not cover: loan and mortgage progress, goals, retirement, net worth and what moved it (investments, market, loans, savings, cash, home), what is new in the app (whatsNew: say it is new, never give a date). Never remark that the biggest fixed costs (mortgage, rent, loans, insurance) are the biggest or that they stayed the same; a change in one is news.
+quickHits: up to five bullets, each opening with the key phrase in lead (two to six words, such as "Mortgage steady" or "Two goals on track") and one short sentence of text. Use them for what the sections do not cover: loan and mortgage progress, goals, retirement, net worth and what moved it (investments, market, loans, savings, cash, home; homeValue is present only when the home's value moved notably, so mention it only then: say what it did and, when reason includes drove-net-worth, that it was most of the net worth change; with streak, say it has moved that way monthsInARow months running; changeUsd and changePct are sizes, direction says which way; the home is an estimate, not cash), what is new in the app (whatsNew: say it is new, never give a date). Never remark that the biggest fixed costs (mortgage, rent, loans, insurance) are the biggest or that they stayed the same; a change in one is news.
 calendar: two to five items for the month ahead, each with when (the date text exactly as given, such as "Dec 15") and one short line. Choose from input.calendar.dates (real dates) and from what household.profile, priorities and lifeNotes say; never invent a date, a bill or an amount, and say "typically" for anything that varies. Only items that bear on this household's money; skip the rest.
 
 FOLLOW-THROUGH. lastMonthFlagged lists the items last month's Brief flagged or asked about (empty when none), and lastMonthSaid is what it said at the top. followUp: one or two sentences on how a flagged item turned out, only from this month's figures ("Dining out came back down", "still climbing"); skip any item the figures do not settle; empty when lastMonthFlagged is empty. flags: up to three short notes (a category and what you said about it, with the figures as given) on anything this Brief flags or asks the owner about, so next month can check back; empty when you flagged nothing.
@@ -893,6 +896,17 @@ export function buildReportPrompt(d: ReportData, fmt: (cents: number) => string)
         bondsBp: d.netWorth.bondsBp,
         investmentGrowthBp: d.netWorth.investmentGrowthBp,
       }),
+    },
+    homeValue: d.homeValue && {
+      ...view({
+        startCents: d.homeValue.startCents,
+        endCents: d.homeValue.endCents,
+        changeCents: Math.abs(d.homeValue.changeCents),
+        pctBp: Math.abs(d.homeValue.pctBp),
+      }),
+      direction: d.homeValue.direction,
+      monthsInARow: d.homeValue.monthsInARow,
+      reason: d.homeValue.reason,
     },
     savings: sv && {
       ...view({

@@ -19,6 +19,13 @@ export const REPORT_CONFIG = {
   benchmarkMinGapBp: 400,
   /** A month this far above the category's usual, and by this much, is a one-off worth naming. */
   spikeMinCents: 10_000,
+  /** Home value is news when it moves this much in a month (2%)... */
+  homeMonthMinBp: 200,
+  /** ...or keeps moving the same way this many months running (each by at least homeStreakStepBp)... */
+  homeStreakMonths: 3,
+  homeStreakStepBp: 10,
+  /** ...or is most of the net worth change and moved at least this much (0.5%). */
+  homeDriverMinBp: 50,
 } as const;
 
 // ── schemas ─────────────────────────────────────────────────────────────────
@@ -133,6 +140,65 @@ export function yoyNotes(
   return out
     .sort((a, b) => Math.abs(b.cents - b.lastYearCents) - Math.abs(a.cents - a.lastYearCents))
     .slice(0, REPORT_CONFIG.yoyMax);
+}
+
+// ── home value ──────────────────────────────────────────────────────────────
+
+export const ReportHomeValue = z.object({
+  startCents: z.int(),
+  endCents: z.int(),
+  changeCents: z.int(),
+  pctBp: z.int(),
+  /** Why it is in the Brief: one big month, a run in one direction, or most of the net worth change. */
+  reason: z.array(z.enum(['big-move', 'streak', 'drove-net-worth'])).min(1),
+  direction: z.enum(['up', 'down']),
+  /** Months in a row it has moved this way, this one included (at least 1). */
+  monthsInARow: z.int(),
+});
+export type ReportHomeValue = z.infer<typeof ReportHomeValue>;
+
+/**
+ * Home value for the Brief, only when it is notable (REPORT_CONFIG): a big month, three or more
+ * months in the same direction, or most of the net worth change. `balances` are the account's
+ * balances at the start of the first month and the end of each month, oldest first, so n
+ * balances give n-1 months. null when it is not notable, or there is too little history.
+ */
+export function notableHomeValue(
+  balances: readonly number[],
+  netWorthChangeCents: number,
+): ReportHomeValue | null {
+  if (balances.length < 2) return null;
+  const end = balances[balances.length - 1] as number;
+  const start = balances[balances.length - 2] as number;
+  if (start <= 0) return null;
+  const changeCents = end - start;
+  if (changeCents === 0) return null;
+  const pctBp = changeBp(end, start) ?? 0;
+  const direction = changeCents > 0 ? 'up' : 'down';
+  let monthsInARow = 0;
+  for (let i = balances.length - 1; i >= 1; i--) {
+    const a = balances[i - 1] as number;
+    const b = balances[i] as number;
+    const bp = a > 0 ? (changeBp(b, a) ?? 0) : 0;
+    const same =
+      direction === 'up'
+        ? bp >= REPORT_CONFIG.homeStreakStepBp
+        : bp <= -REPORT_CONFIG.homeStreakStepBp;
+    if (!same) break;
+    monthsInARow++;
+  }
+  const reason: ReportHomeValue['reason'] = [];
+  if (Math.abs(pctBp) >= REPORT_CONFIG.homeMonthMinBp) reason.push('big-move');
+  if (monthsInARow >= REPORT_CONFIG.homeStreakMonths) reason.push('streak');
+  if (
+    Math.abs(pctBp) >= REPORT_CONFIG.homeDriverMinBp &&
+    Math.sign(changeCents) === Math.sign(netWorthChangeCents) &&
+    Math.abs(changeCents) * 2 > Math.abs(netWorthChangeCents)
+  )
+    reason.push('drove-net-worth');
+  return reason.length === 0
+    ? null
+    : { startCents: start, endCents: end, changeCents, pctBp, reason, direction, monthsInARow };
 }
 
 // ── weather and gas ─────────────────────────────────────────────────────────
