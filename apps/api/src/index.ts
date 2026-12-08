@@ -34,6 +34,7 @@ import { devices } from './routes/devices';
 import { diagnostics } from './routes/diagnostics';
 import { findUserIdByEmail, getUser } from './db';
 import type { Env } from './env';
+import { homeValueNightly } from './lib/homeValue';
 import { HOUSEKEEPING_CRON, isMonthlyReportTick, runHousekeeping } from './backup/run';
 import { applyFollows } from './lib/follow';
 import { applyLoanPayments } from './lib/loanPayments';
@@ -140,6 +141,14 @@ export async function scheduled(event: ScheduledController, env: Env): Promise<v
           error: e instanceof Error ? e.message : String(e),
         }),
       );
+      await homeValueStep(env, db, new Date(event.scheduledTime)).catch((e: unknown) =>
+        log({
+          job,
+          ok: false,
+          step: 'home-value',
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
       return;
     }
     const source = sourceFromEnv(env);
@@ -216,6 +225,13 @@ export async function scheduled(event: ScheduledController, env: Env): Promise<v
       idleTick ? undefined : { kind: 'cron', ms: Date.now() - started, failed },
     );
   }
+}
+
+/** Nightly home value refresh for the owner; a no-op unless switched on in settings. */
+async function homeValueStep(env: Env, db: D1Database, now: Date): Promise<void> {
+  if (!env.SIMPLEFIN_OWNER_EMAIL) return;
+  const userId = await findUserIdByEmail(db, env.SIMPLEFIN_OWNER_EMAIL);
+  if (userId) await homeValueNightly(db, env, userId, now);
 }
 
 /** Last month's report: written on the 1st, retried on nights 2 and 3 if it did not land. */

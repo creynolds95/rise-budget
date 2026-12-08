@@ -98,6 +98,7 @@ describe('schemas', () => {
         votes: {},
       },
       splash: { enabled: true, name: '', est: '', scripture: [], quotes: [] },
+      homeValue: { address: '', auto: false, calls: [], last: null, held: null, lastOkMonth: null },
     });
     expect(u.timezone).toBe('America/Chicago');
   });

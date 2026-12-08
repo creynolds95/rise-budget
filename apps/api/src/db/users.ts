@@ -71,6 +71,19 @@ export async function updateSettings(
     if (patch.monthlyReport.votes) keep['votes'] = pruneVotes(patch.monthlyReport.votes);
     defined['monthlyReport'] = { ...user.settings.monthlyReport, ...keep };
   }
+  if (patch.homeValue) {
+    const keep = Object.fromEntries(
+      Object.entries(patch.homeValue).filter(([, v]) => v !== undefined),
+    );
+    const moved =
+      keep['address'] !== undefined && keep['address'] !== user.settings.homeValue.address;
+    // A new address makes a held value for the old one meaningless.
+    defined['homeValue'] = {
+      ...user.settings.homeValue,
+      ...keep,
+      ...(moved ? { held: null } : {}),
+    };
+  }
   const settings = UserSettings.parse({ ...user.settings, ...defined });
   await db
     .prepare('UPDATE user SET settings_json = ?2 WHERE id = ?1 /* scoped:user.id */')
