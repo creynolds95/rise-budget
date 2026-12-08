@@ -356,7 +356,9 @@ export function Sheet({
       <div
         // Pinned to the visual viewport (not innerHeight arithmetic, which is off in the installed
         // app), so the layer reaches the keyboard and the page behind never shows under the sheet.
-        style={keyboard && view ? { top: view.top, height: view.height, bottom: 'auto' } : undefined}
+        style={
+          keyboard && view ? { top: view.top, height: view.height, bottom: 'auto' } : undefined
+        }
         className="fixed inset-0 z-40 flex items-end justify-center md:items-center"
       >
         <button
