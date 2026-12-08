@@ -193,6 +193,7 @@ export function reportDataFromCsv(txns: readonly CsvTxn[], month: string): Repor
       investmentGrowthBp: null,
       trendCents: [],
     },
+    homeValue: null,
     goals: [],
     whatsNew: changelogFor(month),
     yoy: yoyNotes(curRows, lyRows),

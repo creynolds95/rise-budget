@@ -299,6 +299,7 @@ const data: ReportData = {
     bondsBp: null,
     investmentGrowthBp: null,
   },
+  homeValue: null,
   goals: [],
   whatsNew: [],
   split: { spendingCents: 500_000, debtPaymentCents: 0, savingsCents: 0, retirementCents: 0 },

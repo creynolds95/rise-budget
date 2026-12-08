@@ -68,6 +68,7 @@ const data: MonthlyReport['data'] = {
     bondsBp: null,
     investmentGrowthBp: null,
   },
+  homeValue: null,
   goals: [],
   whatsNew: [],
   split: { spendingCents: 799_000, debtPaymentCents: 0, savingsCents: 141_000, retirementCents: 0 },

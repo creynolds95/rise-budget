@@ -8,6 +8,7 @@ import {
   monthGasCents,
   monthWeather,
   moveKind,
+  notableHomeValue,
   spikeOf,
   tallyVotes,
   pruneVotes,
@@ -260,5 +261,38 @@ describe('grounding the newsletter blocks', () => {
     );
     expect(g.narrative.quickHits.map((h) => h.lead)).toEqual(['Spend steady']);
     expect(g.narrative.calendar.map((c) => c.when)).toEqual(['Dec 15']);
+  });
+});
+
+describe('notableHomeValue', () => {
+  const H = 40_000_000;
+  it('leaves a quiet home value out', () => {
+    expect(notableHomeValue([H, H, H + 5_000, H + 5_000, H + 8_000], 100_000)).toBeNull();
+  });
+  it('needs history', () => {
+    expect(notableHomeValue([H], 0)).toBeNull();
+  });
+  it('flags a big month', () => {
+    const r = notableHomeValue([H, H, H, H, H + H * 0.03], 10_000_000);
+    expect(r?.reason).toContain('big-move');
+    expect(r?.direction).toBe('up');
+  });
+  it('flags three months in the same direction', () => {
+    const r = notableHomeValue([H, H, H - 100_000, H - 200_000, H - 300_000], -1_000_000);
+    expect(r?.reason).toEqual(['streak']);
+    expect(r?.direction).toBe('down');
+    expect(r?.monthsInARow).toBe(3);
+  });
+  it('does not count a streak broken by a flat month', () => {
+    expect(
+      notableHomeValue([H, H + 100_000, H + 100_000, H + 200_000, H + 300_000], 5_000_000),
+    ).toBeNull();
+  });
+  it('says when it drove most of the net worth change', () => {
+    const r = notableHomeValue([H, H, H, H, H + 300_000], 400_000);
+    expect(r?.reason).toEqual(['drove-net-worth']);
+  });
+  it('does not claim it when it moved the other way', () => {
+    expect(notableHomeValue([H, H, H, H, H + 300_000], -400_000)).toBeNull();
   });
 });

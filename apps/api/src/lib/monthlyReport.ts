@@ -6,6 +6,7 @@ import {
   REPORT_SYSTEM,
   ReportData,
   bridgeNetWorth,
+  notableHomeValue,
   buildBenchmarks,
   buildCategories,
   buildReportPrompt,
@@ -97,6 +98,8 @@ export interface ReportOptions extends ContextOptions {
   retirement?: readonly { accountId: string; monthlyCents: number }[];
   /** Loan accounts by the plan's group, for the payoff rows. */
   loanGroups?: readonly { accountId: string; group: 'student' | 'mortgage' }[];
+  /** The manual account that holds the home's value, for the notable-change check. */
+  homeValueAccountId?: string | null;
   /** The saved Debt and Retirement plans, for rates, PITI, payoff dates and the on-track check. */
   debtPlan?: DebtPlan | null;
   retirementPlan?: RetirementPlan | null;
@@ -328,6 +331,15 @@ export async function computeReportData(
   });
   const investStart = total(isInvest, 'start');
 
+  // Home value: only when notable. Balances at the start of the first month and each month end.
+  const homeSnaps = opts.homeValueAccountId ? (byAccount.get(opts.homeValueAccountId) ?? []) : [];
+  const homeBalances = [monthStart(rateMonths[0] as string), ...rateMonths.map(monthEnd)].map(
+    (d) => balanceAt(homeSnaps, d)?.balanceCents ?? null,
+  );
+  const homeValue = homeBalances.every((b): b is number => b !== null)
+    ? notableHomeValue(homeBalances, changeCents)
+    : null;
+
   // Net worth at each month end, over the accounts known at the first, so a new account is not
   // a gain.
   const first = rateMonths[0] as string;
@@ -468,6 +480,7 @@ export async function computeReportData(
       bondsBp: bonds ? monthReturnBp(bonds, month) : null,
       investmentGrowthBp: growthBp(investStart, bridge.marketCents),
     },
+    homeValue,
     goals: goalRows,
     whatsNew: changelogFor(month),
     yoy: yoyNotes(curRows, lyRows),
@@ -845,6 +858,7 @@ export function contextOptions(
         ...settings.follow.rules.map((r) => r.accountId),
       ]),
     ],
+    homeValueAccountId: settings.debt?.homeValueAccountId ?? null,
     debtPlan: settings.debt ?? null,
     retirementPlan: settings.retirement ?? null,
     profile: settings.monthlyReport.profile,
