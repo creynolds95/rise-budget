@@ -29,6 +29,9 @@ export interface Env {
   FRED_API_KEY?: string;
   /** Optional. BLS API v2 key: category and regional consumer prices (FRED covers national ones without it). */
   BLS_API_KEY?: string;
+  /** Optional. RentCast API key: the monthly home value refresh (Mortgage page). Worker Secret;
+   * never returned or logged. Without it the value stays as the owner set it. */
+  RENTCAST_API_KEY?: string;
   /** Optional. Income and household makeup for the owner's ZIP area (free key from census.gov). */
   CENSUS_API_KEY?: string;
 }

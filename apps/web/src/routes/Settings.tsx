@@ -46,6 +46,7 @@ import { currentSubscription, disablePush, enablePush, pushSupport } from '../li
 import { isStale, RUNNING, updateApp, useLatestBuild } from '../lib/version';
 import { healthSummary } from '../lib/health';
 import { HealthSection, useHealthChecks } from './Health';
+import { HomeValueSettings } from './HomeValueSettings';
 import { MonthlyReportSettings } from './MonthlyReportSettings';
 import { ShareSection } from './Share';
 import { SplashSection } from './SplashSettings';
@@ -79,6 +80,7 @@ const SECTIONS = {
   investments: 'Investments',
   reports: 'Reports',
   monthly: 'Monthly Brief',
+  homevalue: 'Home value',
   rules: 'Rules',
   tags: 'Tags',
   sync: 'Bank sync',
@@ -169,6 +171,13 @@ export function Settings() {
             title="Monthly Brief"
             state={
               me ? (me.settings.monthlyReport.profile ? 'Household set' : 'Not set') : undefined
+            }
+          />
+          <Card
+            to="/settings/homevalue"
+            title="Home value"
+            state={
+              me ? (me.settings.homeValue.auto ? 'Updates monthly' : 'Set by hand') : undefined
             }
           />
         </ul>
@@ -318,6 +327,7 @@ export function SettingsSection() {
           {s === 'splash' && <SplashSection />}
           {s === 'budget' && <BudgetSection />}
           {s === 'monthly' && <MonthlyReportSettings />}
+          {s === 'homevalue' && <HomeValueSettings />}
           {s === 'alerts' && <AlertsSection />}
           {s === 'categories' && <CategoriesSection />}
           {s === 'rules' && <RulesSection />}
