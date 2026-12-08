@@ -91,13 +91,13 @@ describe('home value refresh', () => {
   it('stops at the monthly request cap', async () => {
     const u = await signedInUser();
     await setup(u);
-    for (let i = 0; i < 4; i++) await refreshHomeValue(env.DB, key, u.userId, NOW, reply({}, 500));
+    for (let i = 0; i < 50; i++) await refreshHomeValue(env.DB, key, u.userId, NOW, reply({}, 500));
     const r = await refreshHomeValue(env.DB, key, u.userId, NOW, reply({ price: 310_000 }));
     expect(r.message).toMatch(/limit/);
-    expect((await hv(u)).calls).toHaveLength(4);
+    expect((await hv(u)).calls).toHaveLength(50);
   });
 
-  it('nightly asks once a month, only when on', async () => {
+  it('nightly asks on scheduled days only, once a day, and only when on', async () => {
     const u = await signedInUser();
     const id = await setup(u);
     let n = 0;
@@ -105,8 +105,12 @@ describe('home value refresh', () => {
       n++,
       new Response(JSON.stringify({ price: 305_000 }))
     )) as unknown as typeof fetch;
-    await homeValueNightly(env.DB, { ...env, ...key } as never, u.userId, NOW, f);
-    await homeValueNightly(env.DB, { ...env, ...key } as never, u.userId, NOW, f);
+    const env2 = { ...env, ...key } as never;
+    await homeValueNightly(env.DB, env2, u.userId, NOW, f); // the 8th: not a scheduled day
+    expect(n).toBe(0);
+    const tenth = new Date('2026-12-10T09:30:00Z');
+    await homeValueNightly(env.DB, env2, u.userId, tenth, f);
+    await homeValueNightly(env.DB, env2, u.userId, tenth, f);
     expect(n).toBe(1);
     expect(await balance(u, id)).toBe(30_500_000);
     await call('PATCH', '/me/settings', { access: u.access, body: { homeValue: { auto: false } } });
@@ -114,7 +118,7 @@ describe('home value refresh', () => {
       env.DB,
       { ...env, ...key } as never,
       u.userId,
-      new Date('2027-01-08T09:30:00Z'),
+      new Date('2027-01-10T09:30:00Z'),
       f,
     );
     expect(n).toBe(1);

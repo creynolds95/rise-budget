@@ -1,6 +1,6 @@
 import {
   decideHomeValue,
-  needsMonthlyRefresh,
+  needsScheduledRefresh,
   parseAvmPrice,
   refreshAllowed,
 } from '@rise/shared/homevalue';
@@ -99,7 +99,7 @@ export async function refreshHomeValue(
       return await finish('failed', 'Choose a manual home value account on the Mortgage page');
     if (!env.RENTCAST_API_KEY) return await finish('failed', 'RENTCAST_API_KEY is not set');
     if (!refreshAllowed(hv.calls, todayUtc))
-      return await finish('failed', 'Monthly request limit reached; value kept');
+      return await finish('failed', 'Monthly limit of 50 requests reached; value kept');
 
     const url = `${AVM_URL}?${new URLSearchParams({ address: hv.address.trim() })}`;
     let res: Response;
@@ -184,7 +184,7 @@ export async function answerHeldHomeValue(
   return true;
 }
 
-/** Nightly: ask once a month, retrying on later nights until it lands or the budget is spent. */
+/** Nightly: ask on the 5th, 10th, 15th, 20th, 25th and last day of the month, within the cap. */
 export async function homeValueNightly(
   db: D1Database,
   env: Env,
@@ -195,6 +195,6 @@ export async function homeValueNightly(
   const user = await getUser(userId, db);
   if (!user) return;
   const hv = user.settings.homeValue;
-  if (!needsMonthlyRefresh(hv, now.toISOString().slice(0, 10))) return;
+  if (!needsScheduledRefresh(hv, now.toISOString().slice(0, 10))) return;
   await refreshHomeValue(db, env, userId, now, fetcher);
 }

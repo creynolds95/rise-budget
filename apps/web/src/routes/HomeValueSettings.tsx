@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { MONTHLY_REQUEST_CAP } from '@rise/shared/homevalue';
 import { Button } from '../components/primitives/Button';
 import { MoneyText } from '../components/primitives/MoneyText';
 import { EditRow } from '../components/primitives/Rows';
@@ -53,8 +54,8 @@ export function HomeValueSettings() {
   return (
     <div className="space-y-4">
       <p className="type-caption text-ink-muted">
-        Once a month the value is looked up from the property address and written to the home value
-        account. Off keeps the value as you set it.
+        On the 5th, 10th, 15th, 20th, 25th and last day of the month the value is looked up from the
+        property address and written to the home value account. Off keeps the value as you set it.
       </p>
       <EditRow
         label="Update monthly"
@@ -117,12 +118,14 @@ export function HomeValueSettings() {
         </p>
       )}
       <Button
-        disabled={refresh.isPending || !hv.address.trim() || used >= 4}
+        disabled={refresh.isPending || !hv.address.trim() || used >= MONTHLY_REQUEST_CAP}
         onClick={() => refresh.mutate()}
       >
         Refresh now
       </Button>
-      <p className="type-caption text-ink-muted">{used} of 4 requests used this month.</p>
+      <p className="type-caption text-ink-muted">
+        {used} of {MONTHLY_REQUEST_CAP} requests used this month.
+      </p>
     </div>
   );
 }

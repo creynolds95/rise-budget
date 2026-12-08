@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   HOME_VALUE_MAX_SWING,
-  MANUAL_REFRESHES_PER_MONTH,
   callsThisMonth,
   decideHomeValue,
-  needsMonthlyRefresh,
+  isScheduledDay,
+  needsScheduledRefresh,
   parseAvmPrice,
   refreshAllowed,
 } from './homevalue';
@@ -51,32 +51,42 @@ describe('call budget', () => {
   it('counts only this UTC month', () => {
     expect(callsThisMonth(calls, '2026-12-08')).toBe(2);
   });
-  it('allows a few refreshes a month, well under the plan cap', () => {
-    expect(refreshAllowed([], '2026-12-08')).toBe(true);
-    const used = Array.from({ length: MANUAL_REFRESHES_PER_MONTH }, () => '2026-12-02');
-    expect(refreshAllowed(used, '2026-12-08')).toBe(false);
-    expect(refreshAllowed(used, '2027-01-02')).toBe(true);
-  });
-  it('scheduled retries stop at the same cap', () => {
-    const used = Array.from({ length: MANUAL_REFRESHES_PER_MONTH }, () => '2026-12-02');
-    expect(
-      needsMonthlyRefresh(
-        { auto: true, address: 'x', calls: used, lastOkMonth: null },
-        '2026-12-08',
-      ),
-    ).toBe(false);
+  it('hard-stops at 50 a month and resets the next month', () => {
+    const used = (n: number) => Array.from({ length: n }, () => '2026-12-02');
+    expect(refreshAllowed(used(49), '2026-12-08')).toBe(true);
+    expect(refreshAllowed(used(50), '2026-12-08')).toBe(false);
+    expect(refreshAllowed(used(50), '2027-01-02')).toBe(true);
   });
 });
 
-describe('needsMonthlyRefresh', () => {
-  const base = { auto: true, address: '1 Main St', calls: [], lastOkMonth: null as string | null };
-  it('runs when on, addressed and not yet updated this month', () => {
-    expect(needsMonthlyRefresh(base, '2026-12-08')).toBe(true);
-    expect(needsMonthlyRefresh({ ...base, lastOkMonth: '2026-11' }, '2026-12-08')).toBe(true);
+describe('isScheduledDay', () => {
+  it.each(['2026-12-05', '2026-12-10', '2026-12-15', '2026-12-20', '2026-12-25', '2026-12-31'])(
+    '%s runs',
+    (d) => expect(isScheduledDay(d)).toBe(true),
+  );
+  it.each(['2026-12-01', '2026-12-08', '2026-12-30', '2026-12-26'])('%s does not', (d) =>
+    expect(isScheduledDay(d)).toBe(false),
+  );
+  it('uses the real last day of short months and leap years', () => {
+    expect(isScheduledDay('2026-02-28')).toBe(true);
+    expect(isScheduledDay('2026-02-27')).toBe(false);
+    expect(isScheduledDay('2028-02-29')).toBe(true);
+    expect(isScheduledDay('2028-02-28')).toBe(false);
+    expect(isScheduledDay('2026-04-30')).toBe(true);
   });
-  it('skips when updated this month, off, or no address', () => {
-    expect(needsMonthlyRefresh({ ...base, lastOkMonth: '2026-12' }, '2026-12-08')).toBe(false);
-    expect(needsMonthlyRefresh({ ...base, auto: false }, '2026-12-08')).toBe(false);
-    expect(needsMonthlyRefresh({ ...base, address: ' ' }, '2026-12-08')).toBe(false);
+});
+
+describe('needsScheduledRefresh', () => {
+  const base = { auto: true, address: '1 Main St', calls: [] as string[] };
+  it('runs on a scheduled day when on and addressed', () => {
+    expect(needsScheduledRefresh(base, '2026-12-10')).toBe(true);
+  });
+  it('skips other days, off, no address, already asked today, or at the cap', () => {
+    expect(needsScheduledRefresh(base, '2026-12-08')).toBe(false);
+    expect(needsScheduledRefresh({ ...base, auto: false }, '2026-12-10')).toBe(false);
+    expect(needsScheduledRefresh({ ...base, address: ' ' }, '2026-12-10')).toBe(false);
+    expect(needsScheduledRefresh({ ...base, calls: ['2026-12-10'] }, '2026-12-10')).toBe(false);
+    const full = Array.from({ length: 50 }, () => '2026-12-02');
+    expect(needsScheduledRefresh({ ...base, calls: full }, '2026-12-10')).toBe(false);
   });
 });
