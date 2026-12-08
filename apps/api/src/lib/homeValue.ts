@@ -1,5 +1,6 @@
 import {
   decideHomeValue,
+  formatPropertyAddress,
   needsScheduledRefresh,
   parseAvmPrice,
   refreshAllowed,
@@ -94,18 +95,21 @@ export async function refreshHomeValue(
   };
 
   try {
-    if (!hv.address.trim()) return await finish('failed', 'No property address is set');
+    const address = formatPropertyAddress(hv);
+    if (!address)
+      return await finish('failed', 'Add the street, city, state and ZIP of the property');
     if (!account || account.archivedAt || account.source !== 'manual')
       return await finish('failed', 'Choose a manual home value account on the Mortgage page');
-    if (!env.RENTCAST_API_KEY) return await finish('failed', 'RENTCAST_API_KEY is not set');
+    const apiKey = env.RENTCAST_API_KEY?.trim();
+    if (!apiKey) return await finish('failed', 'RENTCAST_API_KEY is not set');
     if (!refreshAllowed(hv.calls, todayUtc))
       return await finish('failed', 'Monthly limit of 50 requests reached; value kept');
 
-    const url = `${AVM_URL}?${new URLSearchParams({ address: hv.address.trim() })}`;
+    const url = `${AVM_URL}?${new URLSearchParams({ address })}`;
     let res: Response;
     try {
       res = await fetcher(url, {
-        headers: { 'X-Api-Key': env.RENTCAST_API_KEY, accept: 'application/json' },
+        headers: { 'X-Api-Key': apiKey, accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
     } catch {
@@ -113,6 +117,13 @@ export async function refreshHomeValue(
         called: true,
       });
     }
+    // A rejected key never reaches the account's usage, so it doesn't count against the cap.
+    if (res.status === 401 || res.status === 403)
+      return await finish('failed', 'Key rejected: check the RENTCAST_API_KEY secret; value kept');
+    if (res.status === 404)
+      return await finish('failed', 'Property not found: check the address; value kept', {
+        called: true,
+      });
     if (!res.ok)
       return await finish('failed', `Valuation service answered ${res.status}; value kept`, {
         called: true,

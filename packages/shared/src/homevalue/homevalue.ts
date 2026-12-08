@@ -48,14 +48,32 @@ export function refreshAllowed(calls: readonly string[], today: string): boolean
 
 /** Whether the nightly step should ask: on, addressed, a scheduled day not yet asked today, budget left. */
 export function needsScheduledRefresh(
-  s: { auto: boolean; address: string; calls: readonly string[] },
+  s: PropertyAddress & { auto: boolean; calls: readonly string[] },
   today: string,
 ): boolean {
   return (
     s.auto &&
-    s.address.trim().length > 0 &&
+    formatPropertyAddress(s) !== null &&
     isScheduledDay(today) &&
     !s.calls.includes(today) &&
     refreshAllowed(s.calls, today)
   );
+}
+
+export interface PropertyAddress {
+  /** Street line. Kept under the original `address` setting so older saves still work. */
+  address: string;
+  city: string;
+  state: string;
+  zip: string;
+}
+
+/** "Street, City, ST 12345", or null until all four parts are filled in. */
+export function formatPropertyAddress(a: PropertyAddress): string | null {
+  const street = a.address.trim();
+  const city = a.city.trim();
+  const state = a.state.trim().toUpperCase();
+  const zip = a.zip.trim();
+  if (!street || !city || !/^[A-Z]{2}$/.test(state) || !/^\d{5}$/.test(zip)) return null;
+  return `${street}, ${city}, ${state} ${zip}`;
 }

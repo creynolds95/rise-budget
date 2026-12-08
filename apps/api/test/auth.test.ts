@@ -517,7 +517,17 @@ describe('T16 auth middleware + error contract', () => {
         votes: {},
       },
       splash: { enabled: true, name: '', est: '', scripture: [], quotes: [] },
-      homeValue: { address: '', auto: false, calls: [], last: null, held: null, lastOkMonth: null },
+      homeValue: {
+        address: '',
+        city: '',
+        state: '',
+        zip: '',
+        auto: false,
+        calls: [],
+        last: null,
+        held: null,
+        lastOkMonth: null,
+      },
     });
   });
 

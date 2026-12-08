@@ -3,6 +3,7 @@ import {
   HOME_VALUE_MAX_SWING,
   callsThisMonth,
   decideHomeValue,
+  formatPropertyAddress,
   isScheduledDay,
   needsScheduledRefresh,
   parseAvmPrice,
@@ -77,7 +78,14 @@ describe('isScheduledDay', () => {
 });
 
 describe('needsScheduledRefresh', () => {
-  const base = { auto: true, address: '1 Main St', calls: [] as string[] };
+  const base = {
+    auto: true,
+    address: '1 Main St',
+    city: 'Springfield',
+    state: 'ST',
+    zip: '00000',
+    calls: [] as string[],
+  };
   it('runs on a scheduled day when on and addressed', () => {
     expect(needsScheduledRefresh(base, '2026-12-10')).toBe(true);
   });
@@ -88,5 +96,22 @@ describe('needsScheduledRefresh', () => {
     expect(needsScheduledRefresh({ ...base, calls: ['2026-12-10'] }, '2026-12-10')).toBe(false);
     const full = Array.from({ length: 50 }, () => '2026-12-02');
     expect(needsScheduledRefresh({ ...base, calls: full }, '2026-12-10')).toBe(false);
+  });
+});
+
+describe('formatPropertyAddress', () => {
+  const ok = { address: ' 1 Main St ', city: 'Springfield', state: 'st', zip: '00000' };
+  it('joins the parts the way the service wants', () => {
+    expect(formatPropertyAddress(ok)).toBe('1 Main St, Springfield, ST 00000');
+  });
+  it.each([
+    { address: '' },
+    { city: ' ' },
+    { state: 'S' },
+    { state: 'Texas' },
+    { zip: '1234' },
+    { zip: '1234a' },
+  ])('is null when incomplete: %j', (bad) => {
+    expect(formatPropertyAddress({ ...ok, ...bad })).toBeNull();
   });
 });
