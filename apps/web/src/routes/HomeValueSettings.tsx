@@ -5,7 +5,8 @@ import { MoneyText } from '../components/primitives/MoneyText';
 import { EditRow } from '../components/primitives/Rows';
 import { Toggle } from '../components/primitives/Toggle';
 import { api } from '../lib/api';
-import { useMe } from '../lib/queries';
+import { DEFAULT_DEBT_PLAN } from '../lib/debt';
+import { useAccounts, useMe } from '../lib/queries';
 
 const field =
   'inline-flex min-h-11 items-center rounded-input border border-hairline bg-surface px-3 focus-within:border-sage-600';
@@ -17,6 +18,10 @@ export function HomeValueSettings() {
   const me = useMe().data;
   const qc = useQueryClient();
   const hv = me?.settings.homeValue;
+  const accounts = (useAccounts().data ?? []).filter(
+    (a) => !a.archivedAt && a.source === 'manual' && a.kind !== 'depository',
+  );
+  const pickedId = me?.settings.debt?.homeValueAccountId ?? null;
   const [address, setAddress] = useState(hv?.address ?? '');
   useEffect(() => setAddress(hv?.address ?? ''), [hv?.address]);
   const done = () =>
@@ -26,6 +31,13 @@ export function HomeValueSettings() {
   const patch = useMutation({
     mutationFn: (homeValue: { address?: string; auto?: boolean }) =>
       api('PATCH', '/me/settings', { homeValue }),
+    onSuccess: done,
+  });
+  const pick = useMutation({
+    mutationFn: (id: string | null) =>
+      api('PATCH', '/me/settings', {
+        debt: { ...(me?.settings.debt ?? DEFAULT_DEBT_PLAN), homeValueAccountId: id },
+      }),
     onSuccess: done,
   });
   const refresh = useMutation({
