@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { MONTHLY_REQUEST_CAP } from '@rise/shared/homevalue';
+import { useState } from 'react';
+import { MONTHLY_REQUEST_CAP, formatPropertyAddress } from '@rise/shared/homevalue';
 import { Button } from '../components/primitives/Button';
 import { MoneyText } from '../components/primitives/MoneyText';
 import { EditRow } from '../components/primitives/Rows';
@@ -11,6 +11,110 @@ import { useAccounts, useMe } from '../lib/queries';
 
 const field =
   'inline-flex min-h-11 items-center rounded-input border border-hairline bg-surface px-3 focus-within:border-sage-600';
+type Parts = { address: string; city: string; state: string; zip: string };
+
+/** The saved address as one line with Edit; the four boxes only while it is being entered. */
+function AddressSection({
+  hv,
+  saving,
+  onSave,
+}: {
+  hv: Parts;
+  saving: boolean;
+  onSave: (v: Parts) => Promise<unknown>;
+}) {
+  const saved = formatPropertyAddress(hv);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Parts>(hv);
+  const open = editing || !saved;
+  const set = (k: keyof Parts) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
+  const valid = formatPropertyAddress(draft) !== null;
+  if (!open) {
+    return (
+      <div>
+        <span className="type-label font-semibold text-ink-muted">Property address</span>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <span className="min-w-0">{saved}</span>
+          <Button
+            onClick={() => {
+              setDraft(hv);
+              setEditing(true);
+            }}
+          >
+            Edit
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <fieldset className="space-y-3">
+      <legend className="type-label font-semibold text-ink-muted">Property address</legend>
+      <AddressBox label="Street" value={draft.address} onChange={set('address')} />
+      <AddressBox label="City" value={draft.city} onChange={set('city')} />
+      <div className="flex gap-3">
+        <AddressBox
+          label="State"
+          value={draft.state}
+          max={2}
+          width="w-24"
+          onChange={set('state')}
+        />
+        <AddressBox label="ZIP" value={draft.zip} max={5} numeric onChange={set('zip')} />
+      </div>
+      <div className="flex gap-2">
+        <Button
+          disabled={!valid || saving}
+          onClick={() =>
+            onSave({
+              address: draft.address.trim(),
+              city: draft.city.trim(),
+              state: draft.state.trim().toUpperCase(),
+              zip: draft.zip.trim(),
+            }).then(() => setEditing(false))
+          }
+        >
+          Save address
+        </Button>
+        {saved && <Button onClick={() => setEditing(false)}>Cancel</Button>}
+      </div>
+    </fieldset>
+  );
+}
+
+function AddressBox({
+  label,
+  value,
+  onChange,
+  max = 200,
+  width = 'w-full',
+  numeric = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  max?: number;
+  width?: string;
+  numeric?: boolean;
+}) {
+  return (
+    <label className={`block ${width}`}>
+      <span className="type-caption text-ink-muted">{label}</span>
+      <span className={`${field} mt-1 flex w-full`}>
+        <input
+          aria-label={label}
+          autoComplete="off"
+          maxLength={max}
+          inputMode={numeric ? 'numeric' : 'text'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full bg-transparent outline-none"
+        />
+      </span>
+    </label>
+  );
+}
+
 const today7 = () => new Date().toISOString().slice(0, 7);
 
 /** Monthly home value from a valuation service: address, on/off, and a capped Refresh now.
@@ -23,15 +127,18 @@ export function HomeValueSettings() {
     (a) => !a.archivedAt && a.source === 'manual' && a.kind !== 'depository',
   );
   const pickedId = me?.settings.debt?.homeValueAccountId ?? null;
-  const [address, setAddress] = useState(hv?.address ?? '');
-  useEffect(() => setAddress(hv?.address ?? ''), [hv?.address]);
   const done = () =>
     qc
       .invalidateQueries({ queryKey: ['me'] })
       .then(() => qc.invalidateQueries({ queryKey: ['accounts'] }));
   const patch = useMutation({
-    mutationFn: (homeValue: { address?: string; auto?: boolean }) =>
-      api('PATCH', '/me/settings', { homeValue }),
+    mutationFn: (homeValue: {
+      address?: string;
+      city?: string;
+      state?: string;
+      zip?: string;
+      auto?: boolean;
+    }) => api('PATCH', '/me/settings', { homeValue }),
     onSuccess: done,
   });
   const pick = useMutation({
@@ -84,23 +191,7 @@ export function HomeValueSettings() {
           Feeds the account page, net worth, Mortgage equity and Financial Health.
         </span>
       </label>
-      <label className="block">
-        <span className="type-label font-semibold text-ink-muted">Property address</span>
-        <span className={`${field} mt-1 flex w-full`}>
-          <input
-            aria-label="Property address"
-            autoComplete="off"
-            maxLength={200}
-            placeholder="Street, city, state ZIP"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            onBlur={() =>
-              address.trim() !== hv.address && patch.mutate({ address: address.trim() })
-            }
-            className="w-full bg-transparent outline-none"
-          />
-        </span>
-      </label>
+      <AddressSection hv={hv} saving={patch.isPending} onSave={(v) => patch.mutateAsync(v)} />
       {hv.held && (
         <div className="rounded-card bg-surface p-3 shadow-soft">
           <p>
@@ -118,7 +209,7 @@ export function HomeValueSettings() {
         </p>
       )}
       <Button
-        disabled={refresh.isPending || !hv.address.trim() || used >= MONTHLY_REQUEST_CAP}
+        disabled={refresh.isPending || !formatPropertyAddress(hv) || used >= MONTHLY_REQUEST_CAP}
         onClick={() => refresh.mutate()}
       >
         Refresh now

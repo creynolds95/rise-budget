@@ -9,11 +9,7 @@ const key = { RENTCAST_API_KEY: 'test-key' };
 const reply = (body: unknown, status = 200) =>
   (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
-async function setup(
-  u: U,
-  valueCents = 30_000_000,
-  address = '1 Example St, Springfield, ST 00000',
-) {
+async function setup(u: U, valueCents = 30_000_000, address = '1 Example St') {
   const id = (
     await call('POST', '/accounts', { access: u.access, body: { name: 'Home', kind: 'other' } })
   ).json.id as string;
@@ -23,7 +19,10 @@ async function setup(
   });
   await call('PATCH', '/me/settings', {
     access: u.access,
-    body: { debt: { homeValueAccountId: id }, homeValue: { address, auto: true } },
+    body: {
+      debt: { homeValueAccountId: id },
+      homeValue: { address, city: 'Springfield', state: 'st', zip: '00000', auto: true },
+    },
   });
   return id;
 }
@@ -88,6 +87,39 @@ describe('home value refresh', () => {
     expect(again.status).toBe(409);
   });
 
+  it('sends the joined address and the trimmed key', async () => {
+    const u = await signedInUser();
+    await setup(u);
+    let url = '';
+    let sent = '';
+    const f = (async (input: string, init: RequestInit) => {
+      url = input;
+      sent = (init.headers as Record<string, string>)['X-Api-Key'] ?? '';
+      return new Response(JSON.stringify({ price: 300_000 }));
+    }) as unknown as typeof fetch;
+    await refreshHomeValue(env.DB, { RENTCAST_API_KEY: ' abc123\n' }, u.userId, NOW, f);
+    expect(new URL(url).searchParams.get('address')).toBe('1 Example St, Springfield, ST 00000');
+    expect(sent).toBe('abc123');
+  });
+
+  it('says the key was rejected and does not spend the cap on it', async () => {
+    const u = await signedInUser();
+    const id = await setup(u);
+    const r = await refreshHomeValue(env.DB, key, u.userId, NOW, reply({}, 401));
+    expect(r.message).toMatch(/Key rejected.*RENTCAST_API_KEY/);
+    expect(await balance(u, id)).toBe(30_000_000);
+    expect((await hv(u)).calls).toEqual([]);
+  });
+
+  it('asks for the missing parts of the address without calling out', async () => {
+    const u = await signedInUser();
+    await setup(u);
+    await call('PATCH', '/me/settings', { access: u.access, body: { homeValue: { zip: '' } } });
+    const r = await refreshHomeValue(env.DB, key, u.userId, NOW, reply({ price: 1 }));
+    expect(r.message).toMatch(/street, city, state and ZIP/);
+    expect((await hv(u)).calls).toEqual([]);
+  });
+
   it('stops at the monthly request cap', async () => {
     const u = await signedInUser();
     await setup(u);
@@ -124,13 +156,13 @@ describe('home value refresh', () => {
     expect(n).toBe(1);
   });
 
-  it('changing the address drops a held value and keeps server-owned fields', async () => {
+  it('changing any part of the address drops a held value and keeps server-owned fields', async () => {
     const u = await signedInUser();
     await setup(u);
     await refreshHomeValue(env.DB, key, u.userId, NOW, reply({ price: 500_000 }));
     await call('PATCH', '/me/settings', {
       access: u.access,
-      body: { homeValue: { address: '2 Example Ave' } },
+      body: { homeValue: { city: 'Shelbyville' } },
     });
     const s = await hv(u);
     expect(s.held).toBeNull();

@@ -75,8 +75,11 @@ export async function updateSettings(
     const keep = Object.fromEntries(
       Object.entries(patch.homeValue).filter(([, v]) => v !== undefined),
     );
-    const moved =
-      keep['address'] !== undefined && keep['address'] !== user.settings.homeValue.address;
+    const cur = user.settings.homeValue;
+    const moved = (['address', 'city', 'state', 'zip'] as const).some(
+      (k) =>
+        keep[k] !== undefined && String(keep[k]).toUpperCase() !== (cur[k] as string).toUpperCase(),
+    );
     // A new address makes a held value for the old one meaningless.
     defined['homeValue'] = {
       ...user.settings.homeValue,

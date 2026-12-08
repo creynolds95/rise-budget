@@ -117,7 +117,21 @@ export const PatchSettingsBody = z.object({
   splash: SplashSettings.optional(),
   /** The owner's inputs only; the request log and last result are the server's. */
   homeValue: z
-    .object({ address: z.string().trim().max(200).optional(), auto: z.boolean().optional() })
+    .object({
+      address: z.string().trim().max(200).optional(),
+      city: z.string().trim().max(100).optional(),
+      state: z
+        .string()
+        .trim()
+        .regex(/^([A-Za-z]{2})?$/)
+        .optional(),
+      zip: z
+        .string()
+        .trim()
+        .regex(/^(\d{5})?$/)
+        .optional(),
+      auto: z.boolean().optional(),
+    })
     .optional(),
 });
 

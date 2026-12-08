@@ -364,7 +364,21 @@ export const SPLASH_DEFAULTS: SplashSettings = {
  * (never in the repo); the key is a Worker secret. The server owns calls, last and held.
  */
 export const HomeValueAuto = z.object({
+  /** Street line (the original single address field lives on here). */
   address: z.string().trim().max(200).default(''),
+  city: z.string().trim().max(100).default(''),
+  /** Two letters, or empty. */
+  state: z
+    .string()
+    .trim()
+    .regex(/^([A-Za-z]{2})?$/)
+    .transform((v) => v.toUpperCase())
+    .default(''),
+  zip: z
+    .string()
+    .trim()
+    .regex(/^(\d{5})?$/)
+    .default(''),
   /** Off keeps the value by hand: nothing is requested. */
   auto: z.boolean().default(false),
   /** UTC date of every request, newest last; the monthly cap is counted from these. */
@@ -391,6 +405,9 @@ export const HomeValueAuto = z.object({
 export type HomeValueAuto = z.infer<typeof HomeValueAuto>;
 const HOME_VALUE_OFF: HomeValueAuto = {
   address: '',
+  city: '',
+  state: '',
+  zip: '',
   auto: false,
   calls: [],
   last: null,
