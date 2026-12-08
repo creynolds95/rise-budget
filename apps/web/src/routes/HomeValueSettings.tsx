@@ -63,6 +63,27 @@ export function HomeValueSettings() {
         }
       />
       <label className="block">
+        <span className="type-label font-semibold text-ink-muted">Home value account</span>
+        <span className={`${field} mt-1 flex w-full`}>
+          <select
+            aria-label="Home value account"
+            value={pickedId ?? ''}
+            onChange={(e) => pick.mutate(e.target.value || null)}
+            className="w-full bg-transparent outline-none"
+          >
+            <option value="">Choose a manual account</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </span>
+        <span className="type-caption text-ink-muted">
+          Feeds the account page, net worth, Mortgage equity and Financial Health.
+        </span>
+      </label>
+      <label className="block">
         <span className="type-label font-semibold text-ink-muted">Property address</span>
         <span className={`${field} mt-1 flex w-full`}>
           <input
