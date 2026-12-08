@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ApiError, api } from '../lib/api';
 import { longDate } from '../lib/dates';
-import { useAccounts, useCategories, useInvalidateMoney, useToday } from '../lib/queries';
+import { useAccounts, useCategories, useInvalidateMoney, useTags, useToday } from '../lib/queries';
 import { CategoryPicker } from './CategoryPicker';
+import { TagSheet } from './TagSheet';
 import { MoneyField } from './primitives/MoneyField';
 import { ValueRow } from './primitives/Rows';
 import { Sheet } from './primitives/Sheet';
@@ -11,6 +12,7 @@ import { Sheet } from './primitives/Sheet';
 export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const accounts = (useAccounts().data ?? []).filter((a) => !a.archivedAt);
   const categories = useCategories().data ?? [];
+  const tags = useTags().data ?? [];
   const today = useToday();
   const invalidate = useInvalidateMoney();
   const [descriptor, setDescriptor] = useState('');
@@ -20,6 +22,8 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
   const [postedAt, setPostedAt] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [tagging, setTagging] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +41,7 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
     setPostedAt('');
     setCategoryId(null);
     setNotes('');
+    setTagIds([]);
     setError(null);
   };
   const close = () => {
@@ -55,6 +60,7 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
         amountCents: income ? -cents : cents,
         descriptor: descriptor.trim(),
         ...(categoryId ? { categoryId } : {}),
+        ...(tagIds.length ? { tagIds } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       await invalidate();
@@ -126,6 +132,14 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
           <ValueRow label="Category" onClick={() => setPicking(true)}>
             {category ? `${category.emoji ? `${category.emoji} ` : ''}${category.name}` : 'Choose…'}
           </ValueRow>
+          <ValueRow label="Tags" onClick={() => setTagging(true)}>
+            {tagIds.length
+              ? tagIds
+                  .map((id) => tags.find((t) => t.id === id)?.name ?? '')
+                  .filter(Boolean)
+                  .join(', ')
+              : 'Choose…'}
+          </ValueRow>
           <label className="relative block">
             <ValueRow label="Date" onClick={() => {}}>
               {longDate(date)}
@@ -159,6 +173,15 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
           setPicking(false);
         }}
       />
+      {tagging && (
+        <TagSheet
+          open
+          selected={tagIds}
+          onClose={() => setTagging(false)}
+          onSaved={async () => {}}
+          onPick={setTagIds}
+        />
+      )}
     </>
   );
 }

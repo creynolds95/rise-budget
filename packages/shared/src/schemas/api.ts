@@ -184,6 +184,8 @@ export const CreateTransactionBody = z.object({
   descriptor: z.string().min(1),
   categoryId: Id.optional(),
   notes: z.string().optional(),
+  /** Labels to put on it as it is made. */
+  tagIds: z.array(Id).max(50).optional(),
 });
 
 export const BulkAcceptBody = z.union([
@@ -354,6 +356,8 @@ export const TransactionQuery = z.object({
   period: PeriodId.optional(),
   q: z.string().optional(),
   reviewState: ReviewState.optional(),
+  /** Only transactions the owner added by hand (not synced or imported). */
+  manual: z.enum(['1']).optional(),
   /** `out` is spending (positive), `in` is money arriving (negative). */
   direction: z.enum(['in', 'out']).optional(),
   /** Bounds on the size of the amount, in cents, whichever way it went. */

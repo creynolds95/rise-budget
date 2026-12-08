@@ -96,6 +96,7 @@ const filtersOf = (f: ReturnType<typeof parseQuery>) => ({
   period: f.period,
   q: f.q,
   reviewState: f.reviewState,
+  manualOnly: f.manual === '1',
   direction: f.direction,
   minCents: f.min,
   maxCents: f.max,
@@ -159,6 +160,9 @@ transactions.post('/', async (c) => {
       ])
     ).get('draft')?.categoryId ??
     (await ensureCatchallCategory(userId, db)).id;
+  const newTags = [...new Set(b.tagIds ?? [])];
+  if (newTags.length && (await countOwnTags(userId, db, newTags)) !== newTags.length)
+    throw new AppError(400, 'BAD_REQUEST', 'Unknown tag');
   const id = await insertManualTransaction(userId, db, {
     accountId: b.accountId,
     postedAt: b.postedAt,
@@ -171,6 +175,7 @@ transactions.post('/', async (c) => {
   const row = await getTransactionRow(userId, db, id);
   if (!row) throw notFound();
   await replaceSplits(userId, db, row, [{ categoryId, amountCents: b.amountCents }]);
+  if (newTags.length) await setTxnTags(userId, db, id, newTags);
   if (b.categoryId) {
     // Entered by hand, so it teaches memory, but a rule offer belongs to the review flow.
     await recordManualCategorisation(db, userId, txnRef(row), b.categoryId, {
