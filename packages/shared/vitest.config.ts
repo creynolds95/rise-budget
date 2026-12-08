@@ -17,6 +17,7 @@ export default defineConfig({
         'src/debt/**/*.ts',
         'src/savings/**/*.ts',
         'src/follow/**/*.ts',
+        'src/homevalue/**/*.ts',
       ],
       exclude: [
         'src/**/*.test.ts',

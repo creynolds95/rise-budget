@@ -359,6 +359,62 @@ export const SPLASH_DEFAULTS: SplashSettings = {
   quotes: [],
 };
 
+/**
+ * Monthly home-value refresh from a valuation service. The address is the owner's own setting
+ * (never in the repo); the key is a Worker secret. The server owns calls, last and held.
+ */
+export const HomeValueAuto = z.object({
+  /** Street line (the original single address field lives on here). */
+  address: z.string().trim().max(200).default(''),
+  city: z.string().trim().max(100).default(''),
+  /** Two letters, or empty. */
+  state: z
+    .string()
+    .trim()
+    .regex(/^([A-Za-z]{2})?$/)
+    .transform((v) => v.toUpperCase())
+    .default(''),
+  zip: z
+    .string()
+    .trim()
+    .regex(/^(\d{5})?$/)
+    .default(''),
+  /** Off keeps the value by hand: nothing is requested. */
+  auto: z.boolean().default(false),
+  /** UTC date of every request, newest last; the monthly cap is counted from these. */
+  calls: z.array(IsoDate).max(60).default([]),
+  last: z
+    .object({
+      at: IsoDateTime,
+      outcome: z.enum(['updated', 'unchanged', 'held', 'failed']),
+      /** What the service said, when it said something. */
+      valueCents: Cents.nullable().default(null),
+      message: z.string().max(200).default(''),
+    })
+    .nullable()
+    .default(null),
+  /** A value far from the current one, waiting for the owner's yes. */
+  held: z.object({ valueCents: Cents, at: IsoDateTime }).nullable().default(null),
+  /** The month (YYYY-MM) the value last came from the service. */
+  lastOkMonth: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/)
+    .nullable()
+    .default(null),
+});
+export type HomeValueAuto = z.infer<typeof HomeValueAuto>;
+const HOME_VALUE_OFF: HomeValueAuto = {
+  address: '',
+  city: '',
+  state: '',
+  zip: '',
+  auto: false,
+  calls: [],
+  last: null,
+  held: null,
+  lastOkMonth: null,
+};
+
 export const UserSettings = z.object({
   syncTimes: SyncTimes.default(SYNC_TIMES_DEFAULT),
   appLock: AppLock.default('off'),
@@ -421,6 +477,7 @@ export const UserSettings = z.object({
     })
     .default({ zip: '', place: null, lifeNotes: [], profile: '', priorities: '', votes: {} }),
   splash: SplashSettings.default(SPLASH_DEFAULTS),
+  homeValue: HomeValueAuto.default(HOME_VALUE_OFF),
 });
 export type UserSettings = z.infer<typeof UserSettings>;
 

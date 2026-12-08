@@ -20,7 +20,8 @@
     "./follow": "./src/follow/index.ts",
     "./activity": "./src/activity/index.ts",
     "./report": "./src/report/index.ts",
-    "./search": "./src/search/index.ts"
+    "./search": "./src/search/index.ts",
+    "./homevalue": "./src/homevalue/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

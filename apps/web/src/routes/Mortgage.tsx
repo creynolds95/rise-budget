@@ -20,6 +20,7 @@ import { isDue, levelPayment } from '@rise/shared/debt';
 import { DEFAULT_DEBT_PLAN, aprFromText, aprToText, owedCents } from '../lib/debt';
 import { addMonths, monthName, periodOf } from '../lib/dates';
 import { formatCents } from '../lib/money';
+import { HomeValueSettings } from './HomeValueSettings';
 import { equityOf, homeAccount, lineSeries, mortgageView } from '../lib/mortgage';
 import { useAccounts, useMe, useToday } from '../lib/queries';
 
@@ -254,6 +255,14 @@ function HomeValueSheet({
   );
 }
 
+function HomeValueAutoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} title="Update home value" onClose={onClose}>
+      <HomeValueSettings />
+    </Sheet>
+  );
+}
+
 export function Mortgage() {
   const me = useMe().data;
   const settings = useSettingsState();
@@ -262,6 +271,7 @@ export function Mortgage() {
   const qc = useQueryClient();
   const [pickingAccount, setPickingAccount] = useState(false);
   const [pickingHome, setPickingHome] = useState(false);
+  const [autoHome, setAutoHome] = useState(false);
   const [adding, setAdding] = useState(false);
   const [graph, setGraph] = useState<'schedule' | 'year'>('schedule');
   const [tryExtra, setTryExtra] = useState(0);
@@ -353,6 +363,7 @@ export function Mortgage() {
         selectedId={homeValue?.id ?? null}
         onPick={(id) => edit({ homeValueAccountId: id })}
       />
+      <HomeValueAutoSheet open={autoHome} onClose={() => setAutoHome(false)} />
       <AddPaymentSheet
         key={addKey}
         open={adding}
@@ -537,7 +548,16 @@ export function Mortgage() {
             {homeValue && (
               <StaticRow
                 label="Home value"
-                value={<MoneyText cents={homeValue.balanceCents} whole />}
+                value={
+                  <span className="money">
+                    <MoneyText cents={homeValue.balanceCents} whole />
+                    {me.settings.homeValue.lastOkMonth && me.settings.homeValue.auto && (
+                      <span className="block type-caption text-ink-muted">
+                        Valuation service · {monthName(me.settings.homeValue.lastOkMonth)}
+                      </span>
+                    )}
+                  </span>
+                }
               />
             )}
             {equity !== null && (
@@ -647,6 +667,15 @@ export function Mortgage() {
               muted={!homeValue}
             >
               {homeValue ? <MoneyText cents={homeValue.balanceCents} whole /> : 'Choose account'}
+            </ValueRow>
+            <ValueRow
+              label="Update home value"
+              onClick={() => {
+                setManaging(false);
+                setAutoHome(true);
+              }}
+            >
+              {me.settings.homeValue.auto ? 'Monthly' : 'Off'}
             </ValueRow>
             <ValueRow
               label="Account"
