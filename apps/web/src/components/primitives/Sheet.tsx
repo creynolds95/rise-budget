@@ -318,7 +318,9 @@ export function Sheet({
   );
 
   const keyboard = view?.keyboard ?? false;
-  // The input bar floats over the bottom of what iOS reports as visible.
+  // The input bar floats over the bottom of what iOS reports as visible. The layer itself runs
+  // right down to the keyboard (no gap for the page behind to show through); what's inside is
+  // padded up by the bar's height instead.
   const room = view ? view.height - (keyboard ? INPUT_BAR : 0) : 0;
   if (fullScreen) {
     return (
@@ -329,7 +331,11 @@ export function Sheet({
           role="dialog"
           aria-modal="true"
           aria-labelledby={id}
-          style={keyboard && view ? { top: view.top, height: room } : undefined}
+          style={
+            keyboard && view
+              ? { top: view.top, height: view.height, bottom: 'auto', paddingBottom: INPUT_BAR }
+              : undefined
+          }
           className={`${closing ? 'animate-sheet-out' : 'animate-sheet-up'} fixed inset-0 z-40 flex flex-col bg-canvas pt-[env(safe-area-inset-top)]`}
         >
           <div {...handlers}>{header}</div>
@@ -348,9 +354,9 @@ export function Sheet({
     <>
       {standIn}
       <div
-        // Full screen always, so the page behind is covered right down to the keyboard; the sheet
-        // sits above it by padding, not by shrinking the layer.
-        style={keyboard && view ? { paddingBottom: view.covered } : undefined}
+        // Pinned to the visual viewport (not innerHeight arithmetic, which is off in the installed
+        // app), so the layer reaches the keyboard and the page behind never shows under the sheet.
+        style={keyboard && view ? { top: view.top, height: view.height, bottom: 'auto' } : undefined}
         className="fixed inset-0 z-40 flex items-end justify-center md:items-center"
       >
         <button
@@ -368,7 +374,10 @@ export function Sheet({
           // behind never shows under it; its content scrolls above the input bar.
           style={
             view
-              ? { maxHeight: keyboard ? `${view.height - 12}px` : `${room * 0.92}px` }
+              ? {
+                  maxHeight: keyboard ? `${view.height - 12}px` : `${room * 0.92}px`,
+                  ...(keyboard ? { paddingBottom: INPUT_BAR } : {}),
+                }
               : undefined
           }
           className={`${closing ? 'animate-sheet-out' : 'animate-sheet-up'} relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[20px] bg-canvas shadow-soft md:max-w-lg md:rounded-[20px]`}
@@ -378,8 +387,7 @@ export function Sheet({
             {header}
           </div>
           <div
-            style={keyboard ? { paddingBottom: INPUT_BAR + 8 } : undefined}
-            className={`gutter min-h-0 overflow-y-auto overscroll-contain pt-2 ${keyboard ? '' : bottomPad}`}
+            className={`gutter min-h-0 overflow-y-auto overscroll-contain pt-2 ${keyboard ? 'pb-2' : bottomPad}`}
           >
             {children}
           </div>
