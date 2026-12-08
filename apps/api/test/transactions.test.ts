@@ -488,4 +488,44 @@ describe('refund association', () => {
     expect((await link(r2.id)).status).toBe(422);
     expect((await link(r1.id)).status).toBe(409);
   });
+
+  it('search matches by dollar amount, tolerating $ and commas, either direction', async () => {
+    const s = await setup();
+    await s.add('2026-09-05', 4_520, 'COFFEE');
+    await s.add('2026-09-06', 4_599, 'BOOKS');
+    await s.add('2026-09-07', -120_000, 'PAYCHECK');
+    await s.add('2026-09-08', 9_900, 'GAS');
+    const ids = async (q: string) =>
+      (await s.api('GET', `/transactions?q=${encodeURIComponent(q)}`)).json.items
+        .map((t: { descriptorRaw: string }) => t.descriptorRaw)
+        .sort();
+    expect(await ids('45')).toEqual(['BOOKS', 'COFFEE']);
+    expect(await ids('$45.20')).toEqual(['COFFEE']);
+    expect(await ids('$1,200')).toEqual(['PAYCHECK']);
+    expect(await ids('gas')).toEqual(['GAS']);
+  });
+
+  it('manual filter returns manual entries; tags can be set on create', async () => {
+    const s = await setup();
+    const tag = (await s.api('POST', '/tags', { name: 'Trip' })).json;
+    const t = await s.api('POST', '/transactions', {
+      accountId: s.card.id,
+      postedAt: '2026-09-05',
+      amountCents: 1_000,
+      descriptor: 'CASH',
+      tagIds: [tag.id],
+    });
+    expect(t.status).toBe(201);
+    expect(t.json.tagIds).toEqual([tag.id]);
+    const m = await s.api('GET', '/transactions?manual=1');
+    expect(m.json.items.map((x: { id: string }) => x.id)).toEqual([t.json.id]);
+    const bad = await s.api('POST', '/transactions', {
+      accountId: s.card.id,
+      postedAt: '2026-09-05',
+      amountCents: 1_000,
+      descriptor: 'X',
+      tagIds: ['nope'],
+    });
+    expect(bad.status).toBe(400);
+  });
 });

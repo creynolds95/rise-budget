@@ -16,7 +16,7 @@ import { Icon } from './primitives/Icon';
 import { Chevron } from './primitives/Rows';
 import { Leaving, Sheet } from './primitives/Sheet';
 
-type Page = 'root' | 'accounts' | 'categories' | 'tags' | 'amount' | 'review';
+type Page = 'root' | 'accounts' | 'categories' | 'tags' | 'amount' | 'review' | 'source';
 
 /**
  * Monarch-style filters: date, sort, then a list of things to narrow by, each opening its own
@@ -86,6 +86,7 @@ function Inner({
     tags: 'Tags',
     amount: 'Amount',
     review: 'Review status',
+    source: 'Source',
   };
   const summary = (ids: string[], total: number, name: (id: string) => string | undefined) =>
     ids.length === 0
@@ -229,6 +230,11 @@ function Inner({
               }
               onClick={() => setPage('review')}
             />
+            <DrillRow
+              label="Source"
+              value={f.manual ? 'Manual entries' : 'Any'}
+              onClick={() => setPage('source')}
+            />
           </Group>
         </>
       )}
@@ -270,6 +276,25 @@ function Inner({
       )}
 
       {page === 'amount' && <AmountPage f={f} set={set} />}
+
+      {page === 'source' && (
+        <Group>
+          {(
+            [
+              [false, 'Any'],
+              [true, 'Manual entries only'],
+            ] as [boolean, string][]
+          ).map(([on, label]) => (
+            <RadioRow
+              key={label}
+              name="source"
+              label={label}
+              checked={f.manual === on}
+              onSelect={() => set({ manual: on })}
+            />
+          ))}
+        </Group>
+      )}
 
       {page === 'review' && (
         <Group>

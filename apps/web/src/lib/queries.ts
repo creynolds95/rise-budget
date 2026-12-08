@@ -180,6 +180,7 @@ export type TxnFilters = Partial<
     | 'tag'
     | 'period'
     | 'reviewState'
+    | 'manual'
     | 'from'
     | 'to'
     | 'direction'

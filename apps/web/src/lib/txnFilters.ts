@@ -39,6 +39,8 @@ export interface Filters {
   maxCents: number | null;
   sort: SortId;
   review: ReviewFilter;
+  /** Only transactions added by hand. */
+  manual: boolean;
 }
 
 export const EMPTY: Filters = {
@@ -56,6 +58,7 @@ export const EMPTY: Filters = {
   maxCents: null,
   sort: 'date_desc',
   review: 'any',
+  manual: false,
 };
 
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : []);
@@ -91,6 +94,7 @@ export function parseFilters(p: URLSearchParams): Filters {
       ['any', 'needs_review', 'reviewed', 'dropped'] as const,
       'any',
     ),
+    manual: p.get('manual') === '1',
   };
 }
 
@@ -111,6 +115,7 @@ export function filtersToParams(f: Filters): URLSearchParams {
   if (f.maxCents !== null) p.set('max', String(f.maxCents));
   if (f.sort !== 'date_desc') p.set('sort', f.sort);
   if (f.review !== 'any') p.set('reviewState', f.review);
+  if (f.manual) p.set('manual', '1');
   return p;
 }
 
@@ -148,6 +153,7 @@ export function apiQuery(f: Filters, today: string): Record<string, string> {
   if (f.maxCents !== null) out.max = String(f.maxCents);
   if (f.sort !== 'date_desc') out.sort = f.sort;
   if (f.review !== 'any') out.reviewState = f.review;
+  if (f.manual) out.manual = '1';
   return out;
 }
 
@@ -224,6 +230,8 @@ export function chips(
       label: { needs_review: 'To review', reviewed: 'Reviewed', dropped: 'Never posted' }[f.review],
       clear: (x) => ({ ...x, review: 'any' }),
     });
+  if (f.manual)
+    out.push({ key: 'manual', label: 'Manual entries', clear: (x) => ({ ...x, manual: false }) });
   if (f.sort !== 'date_desc')
     out.push({
       key: 'sort',

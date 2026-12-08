@@ -5,6 +5,7 @@ import {
   spreadMonthsOf,
   spreadParts,
 } from '@rise/shared/budget';
+import { amountSearchRange } from '@rise/shared/search';
 import { Transaction, type ReviewState, type TxnSort } from '@rise/shared/schemas';
 import { refreshAggregateStmts } from './aggregates';
 import { bumpMemoryStmt } from './categorize';
@@ -110,6 +111,8 @@ export interface TxnFilters {
   period?: string | undefined;
   q?: string | undefined;
   reviewState?: ReviewState | undefined;
+  /** Only rows the owner added by hand. */
+  manualOnly?: boolean | undefined;
   direction?: 'in' | 'out' | undefined;
   minCents?: number | undefined;
   maxCents?: number | undefined;
@@ -252,16 +255,22 @@ function txnWhere(
     );
   if (f.q) {
     const like = `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    // An entry that reads as a dollar amount also matches by size, either way it went.
+    const amt = amountSearchRange(f.q);
     add(
       `(t.descriptor_raw LIKE ? ESCAPE '\\' OR t.merchant_normalized LIKE ? ESCAPE '\\'
-        OR t.merchant_display LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\')`,
+        OR t.merchant_display LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\'${
+          amt ? ' OR ABS(t.amount_cents) BETWEEN ? AND ?' : ''
+        })`,
       like,
       like,
       like,
       like,
+      ...(amt ? [amt.minCents, amt.maxCents] : []),
     );
   }
   if (f.reviewState) add('t.review_state = ?', f.reviewState);
+  if (f.manualOnly) add("t.source = 'manual'");
   if (f.after) add(sort.after, f.after.key, f.after.key, f.after.id);
   if (f.direction === 'out') add('t.amount_cents > 0');
   if (f.direction === 'in') add('t.amount_cents < 0');

@@ -16,6 +16,7 @@ export function TagSheet({
   selected,
   onClose,
   onSaved,
+  onPick,
 }: {
   open: boolean;
   txnId?: string;
@@ -24,6 +25,8 @@ export function TagSheet({
   selected: string[];
   onClose: () => void;
   onSaved: () => Promise<unknown>;
+  /** A transaction not made yet: hand back the picked ids instead of saving them. */
+  onPick?: (tagIds: string[]) => void;
 }) {
   const tags = useTags().data ?? [];
   const qc = useQueryClient();
@@ -52,6 +55,11 @@ export function TagSheet({
     setSaving(true);
     setError(null);
     try {
+      if (onPick) {
+        onPick([...sel]);
+        onClose();
+        return;
+      }
       if (bulkIds) await api('POST', '/transactions/bulk-tags', { ids: bulkIds, tagIds: [...sel] });
       else await api('PUT', `/transactions/${txnId}/tags`, { tagIds: [...sel] });
       onClose();

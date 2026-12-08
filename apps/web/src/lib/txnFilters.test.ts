@@ -144,3 +144,14 @@ describe('transaction filters', () => {
     ]);
   });
 });
+
+describe('manual-only filter', () => {
+  it('round-trips, queries and chips', () => {
+    const f: Filters = { ...EMPTY, manual: true };
+    expect(filtersToParams(f).toString()).toBe('manual=1');
+    expect(parseFilters(filtersToParams(f))).toEqual(f);
+    expect(apiQuery(f, '2026-12-08').manual).toBe('1');
+    expect(chips(f, names).map((c) => c.label)).toEqual(['Manual entries']);
+    expect(apiQuery(EMPTY, '2026-12-08').manual).toBeUndefined();
+  });
+});
