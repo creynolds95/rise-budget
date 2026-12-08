@@ -453,7 +453,8 @@ describe('unlinking a transfer', () => {
     );
     expect(byId.get(inn.id)).toEqual(['Other Income']);
     expect(byId.get(out.id)).toEqual(['Other']);
-  });
+    // Eight sequential requests: over the 5 s default on a slow CI runner (timed out at 5.1 s once).
+  }, 20_000);
 });
 
 describe('refund association', () => {
