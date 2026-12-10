@@ -331,6 +331,8 @@ export interface Line {
   color: string;
   /** Ends in a dot: the series that is still being written, e.g. this month. */
   live?: boolean;
+  /** A reference line rather than data: thin and dashed. */
+  dashed?: boolean;
 }
 
 function Axis({ labels, spread = false }: { labels: string[]; spread?: boolean }) {
@@ -379,6 +381,7 @@ function lines(data: Line[], slots: number, top?: number, shaded = false) {
           fill="none"
           stroke={l.color}
           strokeWidth={l.live ? 2.5 : 1.5}
+          strokeDasharray={l.dashed ? '4 4' : undefined}
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
         />
