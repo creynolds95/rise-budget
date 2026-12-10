@@ -20,3 +20,21 @@ export function compareSeries(current: number[], scenario: number[], period: str
     xLabels: [label(0), label(Math.round((n - 1) / 2)), label(n - 1)],
   };
 }
+
+/** Home value × 80%: the loan balance at which equity reaches 20%. Today's value, no appreciation. */
+export function equityLineCents(homeValueCents: number): number {
+  return Math.round(homeValueCents * 0.8);
+}
+
+/**
+ * First month a balance run is at or under the threshold, as a month label; null if it never gets
+ * there. Index 0 is `period` itself.
+ */
+export function crossingMonth(
+  balances: number[],
+  thresholdCents: number,
+  period: string,
+): string | null {
+  const i = balances.findIndex((b) => b <= thresholdCents);
+  return i < 0 ? null : monthName(addMonths(period, i));
+}

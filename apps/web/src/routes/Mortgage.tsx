@@ -7,6 +7,7 @@ import { DetailPage } from '../components/detail/DetailPage';
 import { Donut, Legend } from '../components/Donut';
 import { Button } from '../components/primitives/Button';
 import { WhatIfChart } from '../components/WhatIfChart';
+import { equityLineCents } from '../lib/whatif';
 import { Chart } from '../components/primitives/Chart';
 import { MoneyField } from '../components/primitives/MoneyField';
 import { MoneyText } from '../components/primitives/MoneyText';
@@ -709,6 +710,7 @@ export function Mortgage() {
                   ).map((r) => r.balanceCents),
                 ]}
                 scenarioName={`+${formatCents(tryExtra || 10_000, { whole: true })}/mo`}
+                equityLine={homeValue ? equityLineCents(homeValue.balanceCents) : undefined}
               />
               {tries.map((t) => (
                 <StaticRow
