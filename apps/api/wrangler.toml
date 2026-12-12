@@ -46,10 +46,10 @@ RP_NAME = "Reserve"
 # `wrangler secret put`, or .dev.vars locally. SIMPLEFIN_MOCK=1 belongs in .dev.vars only.
 
 [triggers]
-# SimpleFIN sync: an hourly tick that syncs in the owner's chosen hours (Settings → Bank sync,
-# ARCHITECTURE §6); nightly housekeeping (§8, HOUSEKEEPING_CRON in
-# src/backup/run.ts), which also retries last month's report on the 2nd and 3rd. The monthly
+# One per-minute trigger. It syncs SimpleFIN in the owner's chosen slots (Settings → Bank sync,
+# ARCHITECTURE §6) and runs nightly housekeeping (§8, isHousekeepingTick in
+# src/backup/run.ts) at 09:30 UTC, which also retries last month's report on the 2nd and 3rd. The monthly
 # report itself is written by the per-minute tick at 16:00 UTC on the 1st (isMonthlyReportTick,
 # SPEC §12.6): no cron of its own, since the free plan allows 5 per account. The backup itself
 # runs in the `backup` GitHub workflow.
-crons = ["* * * * *", "30 9 * * *"]
+crons = ["* * * * *"]

@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SYNC_CRON } from '../src/sync/schedule';
-import { HOUSEKEEPING_CRON, runHousekeeping, isMonthlyReportTick } from '../src/backup/run';
+import { runHousekeeping, isMonthlyReportTick } from '../src/backup/run';
 import { backupKey, expiredBackups, gunzip, gzip, splitSql } from '../src/backup/sql';
 import { dumpDatabase } from '../src/db';
 import { scheduled as handler } from '../src/index';
@@ -175,7 +175,7 @@ describe('T46 backup and restore', () => {
     ]);
   });
 
-  it('housekeeping runs from the nightly cron and not from the sync crons', async () => {
+  it('housekeeping runs on the 09:30 UTC tick of the single cron, not other ticks', async () => {
     await env.BACKUPS.put('backups/2024-01-01.sql.gz', 'x');
     await handler(
       {
@@ -187,7 +187,7 @@ describe('T46 backup and restore', () => {
     expect((await env.BACKUPS.list({ prefix: 'backups/' })).objects).toHaveLength(1);
     await handler(
       {
-        cron: HOUSEKEEPING_CRON,
+        cron: SYNC_CRON,
         scheduledTime: Date.parse('2026-09-24T09:30:00Z'),
       } as ScheduledController,
       env as never,

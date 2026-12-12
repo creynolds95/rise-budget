@@ -6,7 +6,10 @@ import { backupDate, expiredBackups } from './sql';
  * named export of the Worker's entry module has to be a handler function (or `default`), and
  * Wrangler/Miniflare reject a plain constant there ("not of type function or ExportedHandler").
  */
-export const HOUSEKEEPING_CRON = '30 9 * * *';
+/** Nightly housekeeping rides the per-minute cron (one trigger, not two): 09:30 UTC. */
+export function isHousekeepingTick(at: Date): boolean {
+  return at.getUTCHours() === 9 && at.getUTCMinutes() === 30;
+}
 /**
  * The 1st of the month at 16:00 UTC (10-11 am Central), after the owner's morning syncs, and
  * on the hour until 23:00 UTC so a skipped tick or a late sync is caught up the same day. Not a

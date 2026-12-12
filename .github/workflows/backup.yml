@@ -1,7 +1,7 @@
 name: backup
 # The nightly backup (ARCHITECTURE §8). A whole-database dump doesn't fit a free-plan Worker's
 # CPU limit, so it runs here with Cloudflare's own `wrangler d1 export` and lands in R2 under the
-# same key the app reads: backups/YYYY-MM-DD.sql.gz. The Worker's 09:30 UTC cron prunes old
+# same key the app reads: backups/YYYY-MM-DD.sql.gz. The Worker's 09:30 UTC tick prunes old
 # operational rows first, and drops backups past 90 days.
 #
 # If a night is missed, the Dashboard says so once the newest backup is two days old (C6).

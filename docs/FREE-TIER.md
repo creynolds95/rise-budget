@@ -12,7 +12,7 @@ Written 2026-10-02. Goal: Rise runs free and fully working for years, with no AI
 | D1 queries per request | 50 | well under |
 | Workers requests | 100k / day | tens |
 | Worker CPU | 10 ms per request / cron run | the real hard constraint on code design |
-| Cron triggers | 5 per account | 2 used |
+| Cron triggers | 5 per account | 1 used |
 | R2 | 10 GB-month, 1M writes, 10M reads | one ~1 MB file a day, 90 daily + 9 monthly kept → <0.1 GB |
 
 Cap hit → D1 queries fail until 00:00 UTC. Nothing is charged.

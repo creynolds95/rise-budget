@@ -35,7 +35,7 @@ import { diagnostics } from './routes/diagnostics';
 import { findUserIdByEmail, getUser } from './db';
 import type { Env } from './env';
 import { homeValueNightly } from './lib/homeValue';
-import { HOUSEKEEPING_CRON, isMonthlyReportTick, runHousekeeping } from './backup/run';
+import { isHousekeepingTick, isMonthlyReportTick, runHousekeeping } from './backup/run';
 import { applyFollows } from './lib/follow';
 import { applyLoanPayments } from './lib/loanPayments';
 import { notifyBriefReady, runPush } from './lib/push';
@@ -102,11 +102,11 @@ app.notFound((c) =>
 app.onError(renderError);
 
 /**
- * Crons: SimpleFIN sync 3× daily (ARCHITECTURE §6), and nightly housekeeping (§8) at 09:30 UTC
- * (early morning Central), well after the evening sync and before the GitHub backup job. Single-user, so sync runs for the configured owner.
+ * One per-minute cron (ARCHITECTURE §6): SimpleFIN sync in the owner's chosen slots, and nightly
+ * housekeeping (§8) on the 09:30 UTC tick (early morning Central), before the GitHub backup job. Single-user, so sync runs for the configured owner.
  */
 export async function scheduled(event: ScheduledController, env: Env): Promise<void> {
-  if (event.cron === SYNC_CRON && isMonthlyReportTick(new Date(event.scheduledTime))) {
+  if (isMonthlyReportTick(new Date(event.scheduledTime))) {
     await monthlyReportStep(env, env.DB, new Date(event.scheduledTime), 'first').catch(
       (e: unknown) =>
         log({
@@ -116,12 +116,13 @@ export async function scheduled(event: ScheduledController, env: Env): Promise<v
         }),
     );
   }
-  const job = event.cron === HOUSEKEEPING_CRON ? 'housekeeping' : 'sync';
+  let job = isHousekeepingTick(new Date(event.scheduledTime)) ? 'housekeeping' : 'sync';
   const started = Date.now();
   const tally: Tally = { read: 0, written: 0 };
   const db = meterDb(env.DB, tally);
   let failed = false;
   let idleTick = false;
+  const housekeepingRan = job === 'housekeeping';
   try {
     if (job === 'housekeeping') {
       const r = await runHousekeeping(db, env.BACKUPS, new Date(event.scheduledTime));
@@ -149,7 +150,9 @@ export async function scheduled(event: ScheduledController, env: Env): Promise<v
           error: e instanceof Error ? e.message : String(e),
         }),
       );
-      return;
+      // The one per-minute trigger also carries the owner's sync slots; a slot at this exact
+      // minute still runs, as it did when this was a separate cron.
+      job = 'sync';
     }
     const source = sourceFromEnv(env);
     if (!source || !env.SIMPLEFIN_OWNER_EMAIL) return;
@@ -163,8 +166,10 @@ export async function scheduled(event: ScheduledController, env: Env): Promise<v
       if (!user) return;
       const slot = syncSlot(user.settings.syncTimes, user.timezone, new Date(event.scheduledTime));
       if (!slot.due) {
-        tally.read = tally.written = 0;
-        idleTick = true;
+        if (!housekeepingRan) {
+          tally.read = tally.written = 0;
+          idleTick = true;
+        }
         return;
       }
       deep = slot.deep;
@@ -220,7 +225,7 @@ export async function scheduled(event: ScheduledController, env: Env): Promise<v
       env.DB,
       tally,
       0,
-      `cron ${job}`,
+      `cron ${housekeepingRan ? 'housekeeping' : job}`,
       new Date(),
       idleTick ? undefined : { kind: 'cron', ms: Date.now() - started, failed },
     );
