@@ -433,8 +433,10 @@ centred, narrow column, no marketing copy. Success replaces history.
   **Tapping Income opens the Paychecks detail** (a short picker when there are several income
   categories). There is no Income group in the list, so income is never shown twice; income stays
   taggable and keeps its full detail page.
-- **Savings tile:** a separate tile, never a row in the groups. Net deposits minus withdrawals; a
-  draw-down is drawn in the **debt (clay) tone, never red**. Opens the Savings detail, where a
+- **Savings tile:** a separate tile, never a row in the groups, laid out like the Summary rows:
+  "Savings" and "$ planned", a fill bar, then "$ set aside" and a bold "$ remaining" (planned
+  minus set aside), or a green "Goal met" once set aside reaches planned. Net deposits minus
+  withdrawals; a draw-down is drawn in the **debt (clay) tone, never red**. Opens the Savings detail, where a
   withdrawal can be assigned to the category it funded.
 - **Expenses:** an **"Expenses" super header**, then the **Planned / Remaining** column labels
   once, then collapsible groups. Fixed 72px number columns so every row and group total align.
