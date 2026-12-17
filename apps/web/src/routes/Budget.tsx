@@ -393,6 +393,7 @@ function SavingsTile({
   const planned = rows.reduce((n, r) => n + r.plannedCents, 0);
   const net = rows.reduce((n, r) => n + r.spentCents, 0);
   const drew = net < 0;
+  const met = planned > 0 && net >= planned;
   const [first] = rows;
   return (
     <button
@@ -401,35 +402,48 @@ function SavingsTile({
       onClick={() => first && onOpen(first)}
       className="mt-3 block w-full rounded-card border-l-4 border-gold bg-surface py-3 pl-3 pr-4 text-left shadow-soft active:bg-sage-100"
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="type-body font-semibold">Savings</span>
-        <span className="type-caption text-ink-muted">
-          Committed <MoneyText cents={planned} whole tone="muted" />
+      <div className="flex items-baseline justify-between">
+        <span className="font-medium">
+          Savings
+          {rows.length === 1 && <span className="ml-1 text-ink-muted">›</span>}
+        </span>
+        <span className="text-ink-muted">
+          <MoneyText cents={planned} tone="muted" /> planned
         </span>
       </div>
-      <div className="mt-1 type-body">
-        {drew ? (
-          <>
-            <span className="text-clay">Drew down </span>
-            <MoneyText cents={Math.abs(net)} whole tone="over" className="font-semibold" />
-          </>
-        ) : (
-          <>
-            <MoneyText cents={net} whole className="font-semibold" />
-            <span className="ml-1 text-ink-muted">set aside</span>
-          </>
-        )}
+      {planned > 0 && (
+        <div className="mt-1.5">
+          <FillBar filledCents={Math.max(0, net)} targetCents={planned} tick={null} over={false} />
+        </div>
+      )}
+      <div className="mt-1.5 flex items-center justify-between type-caption">
+        <span className="text-ink-muted">
+          {drew ? (
+            <>
+              <span className="text-clay">Drew down </span>
+              <MoneyText cents={Math.abs(net)} tone="over" className="font-semibold" />
+            </>
+          ) : (
+            <>
+              <MoneyText cents={net} tone="muted" /> set aside
+            </>
+          )}
+        </span>
+        {planned > 0 &&
+          (met ? (
+            <span className="font-semibold text-sage-700">Goal met</span>
+          ) : (
+            <span>
+              <MoneyText cents={planned - net} tone="ink" className="font-semibold" />
+              <span className="ml-1 text-ink-muted">remaining</span>
+            </span>
+          ))}
       </div>
       {withdrawnCents > 0 && (
         <p className="mt-1 type-caption text-ink-muted">
           Withdrew <MoneyText cents={withdrawnCents} whole tone="muted" />. It adds to Left to
           budget.
         </p>
-      )}
-      {planned > 0 && (
-        <div className="mt-2">
-          <FillBar filledCents={Math.max(0, net)} targetCents={planned} tick={null} over={false} />
-        </div>
       )}
     </button>
   );
