@@ -461,9 +461,9 @@ export function Dashboard() {
   }
 
   return (
-    <div className="gutter mx-auto max-w-2xl pt-6 pb-12">
+    <div className="gutter mx-auto max-w-2xl pt-6 pb-12 wide:max-w-6xl">
       {notes}
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-8 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-10">
         {visible.map((id) => (
           <div key={id}>{tiles[id]}</div>
         ))}
