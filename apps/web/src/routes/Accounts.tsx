@@ -110,7 +110,7 @@ export function Accounts() {
   useHeaderActions(headerButtons);
 
   return (
-    <div className="mx-auto max-w-2xl pb-12">
+    <div className="mx-auto max-w-2xl pb-12 wide:max-w-6xl">
       <header className="gutter hidden items-center justify-between pt-3 lg:flex">
         <h1 className="type-page">Accounts</h1>
         <div className="-mr-2 flex items-center">{headerButtons}</div>
@@ -137,26 +137,30 @@ export function Accounts() {
           </Loading>
         </div>
       )}
-      {KIND_GROUPS.map(({ kind, label }) => {
-        const group = live.filter((a) => a.kind === kind);
-        if (group.length === 0) return null;
-        const total = group.reduce((n, a) => n + (a.includeInNetWorth ? a.balanceCents : 0), 0);
-        return (
-          <section key={kind} className="gutter mt-4">
-            <div className="overflow-hidden rounded-card bg-surface shadow-soft">
-              <h2 className="flex items-baseline justify-between gap-3 border-b border-hairline px-4 pt-3 pb-2.5 text-ink">
-                <span className="font-serif text-[22px] leading-7 tracking-[-0.01em]">{label}</span>
-                <MoneyText cents={total} className="text-lg font-semibold" />
-              </h2>
-              <div className="px-4">
-                {group.map((a) => (
-                  <AccountRow key={a.id} a={a} today={today} tz={tz} />
-                ))}
+      <div className="contents wide:grid wide:grid-cols-2 wide:items-start">
+        {KIND_GROUPS.map(({ kind, label }) => {
+          const group = live.filter((a) => a.kind === kind);
+          if (group.length === 0) return null;
+          const total = group.reduce((n, a) => n + (a.includeInNetWorth ? a.balanceCents : 0), 0);
+          return (
+            <section key={kind} className="gutter mt-4">
+              <div className="overflow-hidden rounded-card bg-surface shadow-soft">
+                <h2 className="flex items-baseline justify-between gap-3 border-b border-hairline px-4 pt-3 pb-2.5 text-ink">
+                  <span className="font-serif text-[22px] leading-7 tracking-[-0.01em]">
+                    {label}
+                  </span>
+                  <MoneyText cents={total} className="text-lg font-semibold" />
+                </h2>
+                <div className="px-4">
+                  {group.map((a) => (
+                    <AccountRow key={a.id} a={a} today={today} tz={tz} />
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
-        );
-      })}
+            </section>
+          );
+        })}
+      </div>
       {accounts.data && live.length === 0 && (
         <p className="gutter mt-6 text-ink-muted">
           No accounts yet. Synced accounts appear after the first sync; add anything else by hand.

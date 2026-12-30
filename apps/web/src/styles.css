@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Wide browser tab only: 1280px+ and not an installed app, so phone, iPad and the PWA never match. */
+@custom-variant wide (@media (min-width: 1280px) and (not (display-mode: standalone)));
+
 /*
  * DESIGN-SYSTEM.md §1–3. The stock palette is removed so no default blue or red can leak
  * in; only Rise's tokens exist. Values mirror src/design/tokens.ts (a test keeps them equal).
