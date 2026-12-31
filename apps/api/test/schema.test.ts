@@ -46,6 +46,7 @@ const TABLES = [
   'balance_observation',
   'savings_assignment',
   'variable_bill',
+  'txn_template',
 ];
 
 const INDEXES = [
@@ -67,6 +68,8 @@ const INDEXES = [
   'ix_surplus_suggestion_user',
   // 0041
   'ix_variable_bill_user',
+  // 0042
+  'ux_txn_template_key',
   // 0016
   'ix_txn_pair',
   // 0023

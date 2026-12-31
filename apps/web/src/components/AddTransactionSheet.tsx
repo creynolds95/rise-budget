@@ -1,10 +1,21 @@
 import { useState } from 'react';
 import { ApiError, api } from '../lib/api';
 import { longDate } from '../lib/dates';
-import { useAccounts, useCategories, useInvalidateMoney, useTags, useToday } from '../lib/queries';
+import { useQueryClient } from '@tanstack/react-query';
+import type { TxnTemplate } from '@rise/shared/schemas';
+import {
+  useAccounts,
+  useCategories,
+  useInvalidateMoney,
+  useTags,
+  useToday,
+  useTxnTemplates,
+} from '../lib/queries';
 import { CategoryPicker } from './CategoryPicker';
 import { TagSheet } from './TagSheet';
 import { MoneyField } from './primitives/MoneyField';
+import { MoneyText } from './primitives/MoneyText';
+import { Toggle } from './primitives/Toggle';
 import { ValueRow } from './primitives/Rows';
 import { Sheet } from './primitives/Sheet';
 
@@ -15,6 +26,13 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
   const tags = useTags().data ?? [];
   const today = useToday();
   const invalidate = useInvalidateMoney();
+  const queryClient = useQueryClient();
+  const templates = (useTxnTemplates().data ?? []).filter((t) =>
+    accounts.some((a) => a.id === t.accountId),
+  );
+  const [fromTemplate, setFromTemplate] = useState(false);
+  const [saveTemplate, setSaveTemplate] = useState(false);
+  const [editingChips, setEditingChips] = useState(false);
   const [descriptor, setDescriptor] = useState('');
   const [cents, setCents] = useState(0);
   const [income, setIncome] = useState(false);
@@ -42,7 +60,28 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
     setCategoryId(null);
     setNotes('');
     setTagIds([]);
+    setFromTemplate(false);
+    setSaveTemplate(false);
+    setEditingChips(false);
     setError(null);
+  };
+  /** Prefill everything but the date, which stays today. All fields remain editable. */
+  const pick = (t: TxnTemplate) => {
+    setDescriptor(t.descriptor);
+    setCents(t.amountCents);
+    setIncome(t.income);
+    setAccountId(t.accountId);
+    setCategoryId(t.categoryId);
+    setPostedAt('');
+    setFromTemplate(true);
+  };
+  const remove = async (id: string) => {
+    try {
+      await api('DELETE', `/txn-templates/${id}`);
+      await queryClient.invalidateQueries({ queryKey: ['txn-templates'] });
+    } catch {
+      setError('Could not remove the template.');
+    }
   };
   const close = () => {
     reset();
@@ -63,6 +102,19 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
         ...(tagIds.length ? { tagIds } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
+      if (saveTemplate || fromTemplate) {
+        // Best effort: the transaction is already saved, so a failure here is not an error.
+        await api('POST', '/txn-templates', {
+          accountId: account,
+          descriptor: descriptor.trim(),
+          categoryId,
+          amountCents: cents,
+          income,
+          used: fromTemplate,
+        })
+          .then(() => queryClient.invalidateQueries({ queryKey: ['txn-templates'] }))
+          .catch(() => {});
+      }
       await invalidate();
       close();
     } catch (e) {
@@ -81,6 +133,40 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
         action={{ label: 'Add', onClick: () => void save(), disabled: !valid || busy }}
         fullScreen
       >
+        {templates.length > 0 && (
+          <div className="mb-3">
+            <div className="flex items-center justify-between">
+              <span className="text-ink-muted">Templates</span>
+              <button
+                type="button"
+                className="min-h-11 px-2 text-sage-700"
+                onClick={() => setEditingChips((v) => !v)}
+              >
+                {editingChips ? 'Done' : 'Edit'}
+              </button>
+            </div>
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+              {templates.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-label={editingChips ? `Remove ${t.descriptor}` : `Use ${t.descriptor}`}
+                  onClick={() => (editingChips ? void remove(t.id) : pick(t))}
+                  className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-surface px-4 shadow-soft"
+                >
+                  <span className="text-ink">{t.descriptor}</span>
+                  {editingChips ? (
+                    <span aria-hidden className="text-clay">
+                      ✕
+                    </span>
+                  ) : (
+                    <MoneyText cents={t.amountCents} tone="muted" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div role="radiogroup" aria-label="Kind" className="flex gap-1 rounded-card bg-surface p-1">
           {[
             { on: false, label: 'Expense' },
@@ -152,7 +238,7 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
               className="absolute inset-0 size-full cursor-pointer opacity-0"
             />
           </label>
-          <div className="flex min-h-12 items-center justify-between gap-4 py-3">
+          <div className="flex min-h-12 items-center justify-between gap-4 border-b border-hairline py-3">
             <span className="shrink-0 text-ink-muted">Notes</span>
             <input
               aria-label="Notes"
@@ -160,6 +246,17 @@ export function AddTransactionSheet({ open, onClose }: { open: boolean; onClose:
               value={notes}
               placeholder="Add notes…"
               onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+          <div className="flex min-h-12 items-center justify-between gap-4 py-3">
+            <span className="text-ink">
+              {fromTemplate ? 'Update template' : 'Save as template'}
+            </span>
+            <Toggle
+              label="Save as template"
+              on={saveTemplate || fromTemplate}
+              disabled={fromTemplate}
+              onChange={setSaveTemplate}
             />
           </div>
         </div>

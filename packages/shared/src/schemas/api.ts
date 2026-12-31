@@ -705,3 +705,28 @@ export const AssignSavingsBody = z.object({
   amountCents: z.int().positive().optional(),
 });
 export type AssignSavingsBody = z.infer<typeof AssignSavingsBody>;
+
+// ── manual transaction templates ──────────────────────────────────────────────
+
+/** Saved by the Add transaction sheet; the amount is the last one used, always positive. */
+export const SaveTxnTemplateBody = z.object({
+  accountId: Id,
+  descriptor: z.string().trim().min(1).max(120),
+  categoryId: Id.nullable().default(null),
+  amountCents: z.int().positive().max(Number.MAX_SAFE_INTEGER),
+  income: z.boolean().default(false),
+  /** True when the template was picked to make a transaction: counts a use. */
+  used: z.boolean().default(false),
+});
+export type SaveTxnTemplateBody = z.infer<typeof SaveTxnTemplateBody>;
+
+export const TxnTemplate = z.object({
+  id: Id,
+  accountId: Id,
+  descriptor: z.string(),
+  categoryId: Id.nullable(),
+  amountCents: z.int().positive(),
+  income: z.boolean(),
+  useCount: z.int().nonnegative(),
+});
+export type TxnTemplate = z.infer<typeof TxnTemplate>;
