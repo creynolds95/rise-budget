@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LifeNote, MonthlyReport, ReportVotes } from '@rise/shared/report';
-import type { DevicesResponse } from '@rise/shared/schemas';
+import type { DevicesResponse, TxnTemplate } from '@rise/shared/schemas';
 import type {
   CashFlowReport,
   Category,
@@ -222,6 +222,13 @@ export const useTxnTotals = (f: TxnFilters, enabled: boolean) =>
 
 export const useTags = () =>
   useQuery({ queryKey: ['tags'], queryFn: () => get<TagSummary[]>('/tags'), staleTime: SLOW });
+
+export const useTxnTemplates = () =>
+  useQuery({
+    queryKey: ['txn-templates'],
+    queryFn: () => get<TxnTemplate[]>('/txn-templates'),
+    staleTime: SLOW,
+  });
 
 export const useNetWorth = (from: string, to: string) =>
   useQuery({

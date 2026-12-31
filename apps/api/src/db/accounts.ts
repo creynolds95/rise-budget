@@ -201,6 +201,9 @@ export async function deleteAccount(userId: UserId, db: D1Database, accountId: s
       .prepare('DELETE FROM balance_snapshot WHERE user_id = ?1 AND account_id = ?2')
       .bind(userId, accountId),
     db
+      .prepare('DELETE FROM txn_template WHERE user_id = ?1 AND account_id = ?2')
+      .bind(userId, accountId),
+    db
       .prepare(
         'DELETE FROM account WHERE user_id = ?1 AND id = ?2 /* scan-ok: foreign-key check, rare delete */',
       )

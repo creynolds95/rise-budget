@@ -530,3 +530,57 @@ describe('refund association', () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe('manual transaction templates', () => {
+  async function setup() {
+    const u = await signedInUser();
+    const api = (method: string, path: string, body?: unknown) =>
+      call(method, path, { access: u.access, body });
+    const card = (await api('POST', '/accounts', { name: 'Card', kind: 'credit' })).json;
+    return { ...u, api, card };
+  }
+
+  it('saves, reuses with the last amount, and orders most used first', async () => {
+    const s = await setup();
+    const save = (descriptor: string, amountCents: number, used = false) =>
+      s.api('POST', '/txn-templates', { accountId: s.card.id, descriptor, amountCents, used });
+    expect((await save('Coffee Shop', 450)).status).toBe(204);
+    expect((await save('Gas Station', 3_000)).status).toBe(204);
+    await save('coffee shop', 475, true);
+    const list = (await s.api('GET', '/txn-templates')).json;
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ descriptor: 'coffee shop', amountCents: 475, useCount: 1 });
+  });
+
+  it("rejects another user's account and a non-positive amount", async () => {
+    const s = await setup();
+    const other = await setup();
+    const bad = await s.api('POST', '/txn-templates', {
+      accountId: other.card.id,
+      descriptor: 'X',
+      amountCents: 100,
+    });
+    expect(bad.status).toBe(404);
+    const zero = await s.api('POST', '/txn-templates', {
+      accountId: s.card.id,
+      descriptor: 'X',
+      amountCents: 0,
+    });
+    expect(zero.status).toBe(400);
+  });
+
+  it('is private to its owner and can be deleted', async () => {
+    const s = await setup();
+    const other = await setup();
+    await s.api('POST', '/txn-templates', {
+      accountId: s.card.id,
+      descriptor: 'A',
+      amountCents: 100,
+    });
+    const id = (await s.api('GET', '/txn-templates')).json[0].id;
+    expect((await other.api('GET', '/txn-templates')).json).toEqual([]);
+    expect((await other.api('DELETE', `/txn-templates/${id}`)).status).toBe(404);
+    expect((await s.api('DELETE', `/txn-templates/${id}`)).status).toBe(204);
+    expect((await s.api('GET', '/txn-templates')).json).toEqual([]);
+  });
+});
