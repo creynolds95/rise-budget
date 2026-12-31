@@ -35,7 +35,7 @@ export function DetailPage(p: DetailPageProps) {
   if (!p.header.back.label.trim()) throw new Error('DetailPage: back control must name its origin');
   useSwipeBack(p.header.back.to);
   return (
-    <article className="mx-auto max-w-2xl pb-24">
+    <article className="mx-auto max-w-2xl wide:max-w-4xl pb-24">
       <PageBar data-zone="header">
         <BackLink to={p.header.back.to} label={p.header.back.label} />
         <h1 className="truncate type-body font-semibold" data-bar-title>

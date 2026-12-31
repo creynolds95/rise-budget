@@ -128,7 +128,7 @@ export function Settings() {
           ? 'text-sage-700'
           : '';
   return (
-    <div className="mx-auto max-w-2xl pb-12">
+    <div className="mx-auto max-w-2xl wide:max-w-4xl pb-12">
       <PageHeader title={me?.displayName ?? 'Settings'} subtitle={me?.email} />
       <div className="gutter">
         <GroupHeading>Data</GroupHeading>
@@ -307,7 +307,7 @@ export function SettingsSection() {
   const s = section as Section;
   const back = backFrom(params.get('from'), { label: 'Settings', to: '/settings' });
   return (
-    <div className="mx-auto max-w-2xl pb-16">
+    <div className="mx-auto max-w-2xl wide:max-w-4xl pb-16">
       <PageBar>
         <BackLink to={back.to} label={back.label} />
         <h1 className="type-body font-semibold" data-bar-title>
