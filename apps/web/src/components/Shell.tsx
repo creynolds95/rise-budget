@@ -126,33 +126,13 @@ export function Shell() {
     .toUpperCase();
   return (
     <PageBarSlotContext.Provider value={barSlot}>
-      <div className="flex max-lg:h-full min-h-0 flex-col lg:block lg:min-h-dvh lg:pl-72 browser:pl-56">
+      <div className="flex max-lg:h-full min-h-0 flex-col lg:block lg:min-h-dvh lg:pl-72 browser:pl-0">
         {/* Desktop sidebar is `fixed` so it can never be scrolled past; the content column gets
           matching `lg:pl-72` padding. The phone tab bar is deliberately neither fixed nor sticky:
           it is the last item of a full-height column (html/body/#root at 100%, styles.css), so it
           ends where the window does. iOS can leave a fixed-position bar stranded mid-screen after
           a long session. */}
-        <aside
-          aria-label="Sidebar"
-          className="hidden browser:fixed browser:inset-y-0 browser:left-0 browser:flex browser:w-56 browser:flex-col browser:justify-between browser:gap-4 browser:overflow-y-auto browser:border-r browser:border-hairline browser:bg-surface browser:px-3 browser:py-5"
-        >
-          <div className="flex flex-col">
-            <span className="px-3 pb-2 font-serif text-xl tracking-tight text-sage-700">
-              {APP_TITLE}
-            </span>
-            {SIDEBAR_GROUPS.map((g) => (
-              <nav key={g.title} aria-label={g.title} className="flex flex-col gap-0.5">
-                <span className="px-3 pt-4 pb-1 type-caption font-semibold tracking-wider text-ink-muted uppercase">
-                  {g.title}
-                </span>
-                {g.items.map((i) => (
-                  <SideLink key={i.to} to={i.to} label={i.label} badge={i.badge} />
-                ))}
-              </nav>
-            ))}
-          </div>
-          <SideLink to="/settings" label="Settings" />
-        </aside>
+        <TopMenu />
         <aside className="hidden lg:fixed browser:hidden! lg:inset-y-0 lg:left-0 lg:flex lg:w-72 lg:flex-col lg:justify-between lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-hairline lg:bg-surface lg:px-4 lg:py-6">
           <div className="flex flex-col gap-7">
             <span className="px-3 font-serif text-xl tracking-tight text-sage-700">
@@ -316,47 +296,131 @@ export function Shell() {
             ))}
           </ul>
         </nav>
-        <Floater className="fixed inset-x-0 bottom-6 z-30 hidden lg:flex lg:pl-72 browser:pl-56" />
+        <Floater className="fixed inset-x-0 bottom-6 z-30 hidden lg:flex lg:pl-72 browser:pl-0" />
       </div>
     </PageBarSlotContext.Provider>
   );
 }
 
-/** One sidebar row. Tabs replace history like the phone's tab bar; the rest push like links. */
-function SideLink({
-  to,
-  label,
-  badge,
-}: {
-  to: string;
-  label: string;
-  badge?: 'review' | undefined;
-}) {
+const TOP_PATHS = new Set([...TABS.map((t) => t.path), '/review', '/settings']);
+
+const topLink = (active: boolean) =>
+  `relative flex h-full items-center px-1 text-[17px] ${
+    active ? 'font-semibold text-sage-700' : 'text-ink'
+  }`;
+
+/**
+ * Desktop browser header: the four tabs, a More panel with everything else grouped, and Review
+ * and Settings at the right. Scrolls with the page, like the phone's title bar does not, so it
+ * never competes with the sticky bars that pages pin under it.
+ */
+function TopMenu() {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
   const count = useQuery({
     queryKey: ['queue-count'],
     queryFn: () => get<{ count: number }>('/review/count'),
-    enabled: badge === 'review',
   });
-  const location = useLocation();
-  const path = to.split('?')[0] ?? to;
-  const isTab = TABS.some((t) => t.path === to);
+  useEffect(() => setOpen(false), [location.pathname, location.search]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  const groups = SIDEBAR_GROUPS.map((g) => ({
+    title: g.title,
+    items: g.items.filter((i) => !TOP_PATHS.has(i.to.split('?')[0] ?? i.to)),
+  })).filter((g) => g.items.length > 0);
+  const n = count.data?.count ?? 0;
   return (
-    <NavLink
-      to={to}
-      end={path === '/'}
-      {...(isTab ? tabLink(to, location.pathname === to) : {})}
-      className={({ isActive }) =>
-        `flex min-h-9 items-center justify-between rounded-card px-3 type-body ${
-          isActive ? 'bg-sage-100 font-semibold text-sage-700' : 'text-ink'
-        }`
-      }
-    >
-      {label}
-      {badge === 'review' && (count.data?.count ?? 0) > 0 && (
-        <span className="rounded-full bg-gold px-1.5 type-caption font-semibold text-white">
-          {count.data?.count}
-        </span>
+    <header className="relative z-30 hidden border-b border-hairline bg-surface browser:block">
+      <div className="mx-auto flex h-[72px] max-w-[1400px] items-stretch gap-9 px-8">
+        <Link to="/" className="flex items-center font-serif text-2xl tracking-tight text-sage-700">
+          {APP_TITLE}
+        </Link>
+        <nav aria-label="Tabs" className="flex items-stretch gap-8">
+          {TABS.map((t) => (
+            <NavLink
+              key={t.tab}
+              {...tabLink(t.path, location.pathname === t.path)}
+              to={t.path}
+              end={t.path === '/'}
+              className={({ isActive }) => topLink(isActive)}
+            >
+              {({ isActive }) => (
+                <>
+                  {t.label}
+                  {isActive && (
+                    <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-t bg-gold" />
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className={`flex items-center gap-1.5 text-[17px] ${open ? 'font-semibold text-sage-700' : 'text-ink'}`}
+          >
+            More
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              className="fill-none stroke-current"
+              strokeWidth="2"
+            >
+              <path d={open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+            </svg>
+          </button>
+        </nav>
+        <div className="ml-auto flex items-stretch gap-8">
+          <NavLink to="/review" className={({ isActive }) => topLink(isActive)}>
+            Review
+            {n > 0 && (
+              <span className="ml-2 rounded-full bg-gold px-2 type-caption font-semibold text-white">
+                {n}
+              </span>
+            )}
+          </NavLink>
+          <NavLink to="/settings" className={({ isActive }) => topLink(isActive)}>
+            Settings
+          </NavLink>
+        </div>
+      </div>
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Close menu"
+            tabIndex={-1}
+            className="fixed inset-0 z-0 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute inset-x-0 top-full z-10 border-b border-hairline bg-surface shadow-soft">
+            <div className="mx-auto grid max-w-[1400px] grid-cols-4 gap-10 px-8 py-8">
+              {groups.map((g) => (
+                <nav key={g.title} aria-label={g.title} className="flex flex-col gap-1">
+                  <span className="pb-2 type-caption font-semibold tracking-wider text-ink-muted uppercase">
+                    {g.title}
+                  </span>
+                  {g.items.map((i) => (
+                    <NavLink
+                      key={i.to}
+                      to={i.to}
+                      className="-mx-3 rounded-card px-3 py-2.5 text-[17px] text-ink hover:bg-sage-100"
+                    >
+                      {i.label}
+                    </NavLink>
+                  ))}
+                </nav>
+              ))}
+            </div>
+          </div>
+        </>
       )}
-    </NavLink>
+    </header>
   );
 }
