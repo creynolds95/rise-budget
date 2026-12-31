@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 /* Wide browser tab only: 1280px+ and not an installed app, so phone, iPad and the PWA never match. */
+/* Desktop browser tab: 1024px+ and not an installed app (the installed iPad keeps the old sidebar). */
+@custom-variant browser (@media (min-width: 1024px) and (not (display-mode: standalone)));
 @custom-variant wide (@media (min-width: 1280px) and (not (display-mode: standalone)));
 
 /*

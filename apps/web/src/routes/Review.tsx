@@ -266,7 +266,7 @@ export function Review() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl pb-28">
+    <div className="mx-auto max-w-2xl wide:max-w-4xl pb-28">
       <PageBar>
         <BackLink to="/" label="Dashboard" />
         <h1 className="type-body font-semibold" data-bar-title>

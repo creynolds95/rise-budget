@@ -19,6 +19,47 @@ export const MENU_ITEMS: { label: string; to: string }[] = [
   { label: 'Settings', to: '/settings' },
 ];
 
+/** Desktop browser sidebar: every page as a proper nav item, grouped. Paths match MENU_ITEMS. */
+export const SIDEBAR_GROUPS: {
+  title: string;
+  items: { label: string; to: string; badge?: 'review' }[];
+}[] = [
+  {
+    title: 'Overview',
+    items: [
+      { label: 'Dashboard', to: '/' },
+      { label: 'Monthly Brief', to: '/monthly?from=Dashboard|/' },
+      { label: 'Financial health', to: '/financial-health' },
+    ],
+  },
+  {
+    title: 'Money',
+    items: [
+      { label: 'Accounts', to: '/accounts' },
+      { label: 'Transactions', to: '/transactions' },
+      { label: 'Budget', to: '/budget' },
+      { label: 'Surplus', to: '/cash-to-payday' },
+      { label: 'Recurring', to: '/recurring' },
+      { label: 'Review', to: '/review', badge: 'review' },
+    ],
+  },
+  {
+    title: 'Grow',
+    items: [
+      { label: 'Investments', to: '/settings/investments?from=Dashboard|/' },
+      { label: 'Reports', to: '/settings/reports?from=Dashboard|/' },
+    ],
+  },
+  {
+    title: 'Organize',
+    items: [
+      { label: 'Categories', to: '/settings/categories?from=Dashboard|/' },
+      { label: 'Rules', to: '/settings/rules?from=Dashboard|/' },
+      { label: 'Tags', to: '/settings/tags?from=Dashboard|/' },
+    ],
+  },
+];
+
 /**
  * The menu behind the three-line button: slides in from the left, closes by tapping the
  * dimmed page, swiping it back left, or choosing something.

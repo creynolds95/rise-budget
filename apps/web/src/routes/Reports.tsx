@@ -76,7 +76,7 @@ export function Reports() {
   const tapMonth = (m: string) => select(m, !all && m === month);
 
   return (
-    <div className="mx-auto max-w-2xl pb-16">
+    <div className="mx-auto max-w-2xl wide:max-w-4xl pb-16">
       <nav aria-label="Month" className="gutter flex items-center justify-between pt-4">
         <button
           className="min-h-11 min-w-11 text-sage-700"

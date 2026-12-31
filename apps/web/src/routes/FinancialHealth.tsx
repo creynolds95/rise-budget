@@ -134,7 +134,7 @@ export function FinancialHealth() {
   }
   const todo = (v: string | undefined) => v === 'Set up' || v === 'Start one';
   return (
-    <div className="mx-auto max-w-2xl pb-16">
+    <div className="mx-auto max-w-2xl wide:max-w-4xl pb-16">
       <ul className="gutter pt-4 space-y-3">
         <Tile
           to="/financial-health/retirement"

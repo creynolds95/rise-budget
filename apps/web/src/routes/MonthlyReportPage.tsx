@@ -30,7 +30,7 @@ export function MonthlyReportPage() {
     setParams(next, { replace: true });
   };
   return (
-    <div className="mx-auto max-w-2xl pb-16">
+    <div className="mx-auto max-w-2xl wide:max-w-4xl pb-16">
       <PageBar>
         <BackLink to={back.to} label={back.label} />
         <h1 className="type-body font-semibold" data-bar-title>
