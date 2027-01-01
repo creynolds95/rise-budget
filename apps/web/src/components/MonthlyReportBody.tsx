@@ -565,7 +565,7 @@ function SavingsBlock({ s, p }: { s: ReportData['savings']; p: ReportData['progr
           {(
             [
               ['Into savings', s.savingsCents],
-              ['Loan principal paid', s.debtPrincipalCents],
+              ['Loan principal paid (in Spending)', s.debtPrincipalCents],
               [
                 s.retirementEstimated ? 'Retirement (planned)' : 'Retirement deposits',
                 s.retirementCents,
