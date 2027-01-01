@@ -602,6 +602,13 @@ describe('monthly report: net worth bridge and goals', () => {
       amountCents: -50_000,
       descriptor: 'Deposit',
     });
+    // Reinvested gains are the account's growth, not money the owner put in.
+    await api('POST', '/transactions', {
+      accountId: inv.id,
+      postedAt: '2026-09-16',
+      amountCents: -400_000,
+      descriptor: 'Reinvest Capital Gains 403(b)',
+    });
     const rep = (await api('GET', '/reports/monthly?month=2026-09')).json.report.data;
     const d = rep.netWorth;
     // Loan principal is a memo: the payments are in Spending, so Saved must not count them too.

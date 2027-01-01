@@ -77,6 +77,7 @@ export async function listReportMonths(userId: UserId, db: D1Database): Promise<
  * from the (few) investment accounts so each read is a range on the feed index.
  * `tracked` is whether any such transaction exists at all.
  */
+/** Money the owner put into investment accounts. Reinvested dividends, capital gains and interest are the account's own growth, not contributions, so they are left out. */
 export async function investmentInflow(
   userId: UserId,
   db: D1Database,
@@ -90,7 +91,11 @@ export async function investmentInflow(
        JOIN txn t ON t.user_id = a.user_id AND t.account_id = a.id
        WHERE a.user_id = ?1 AND a.kind = 'investment' AND a.archived_at IS NULL
          AND t.posted_at > ?2 AND t.posted_at <= ?3
-         AND t.amount_cents < 0 AND t.review_state != 'dropped'`,
+         AND t.amount_cents < 0 AND t.review_state != 'dropped'
+         AND LOWER(t.descriptor_raw) NOT LIKE '%reinvest%'
+         AND LOWER(t.descriptor_raw) NOT LIKE '%dividend%'
+         AND LOWER(t.descriptor_raw) NOT LIKE '%capital gain%'
+         AND LOWER(t.descriptor_raw) NOT LIKE '%interest%'`,
     )
     .bind(userId, afterDate, throughDate)
     .first<{ cents: number; n: number }>();
