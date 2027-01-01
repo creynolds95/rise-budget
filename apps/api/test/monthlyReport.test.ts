@@ -602,7 +602,11 @@ describe('monthly report: net worth bridge and goals', () => {
       amountCents: -50_000,
       descriptor: 'Deposit',
     });
-    const d = (await api('GET', '/reports/monthly?month=2026-09')).json.report.data.netWorth;
+    const rep = (await api('GET', '/reports/monthly?month=2026-09')).json.report.data;
+    const d = rep.netWorth;
+    // Loan principal is a memo: the payments are in Spending, so Saved must not count them too.
+    expect(rep.savings.debtPrincipalCents).toBe(10_000);
+    expect(rep.savings.totalCents).toBe(rep.savings.savingsCents + rep.savings.retirementCents);
     // Savings is only the accounts the owner linked to a goal or follow rule: this one is not,
     // so its 30k sits in cash. Every account kind is covered, so nothing is left unexplained.
     expect(d.bridge).toEqual({

@@ -354,7 +354,7 @@ export async function computeReportData(
           ),
         );
 
-  // Savings rate: (savings moved + loan principal + retirement deposits) / income.
+  // Savings rate: (savings moved + retirement deposits) / income; principal is a memo line.
   const planned = (opts.retirement ?? []).reduce((n, r) => n + r.monthlyCents, 0);
   const setAside = (m: string, i: number) => {
     const k = m === month ? known : knownIn(m);
@@ -368,17 +368,26 @@ export async function computeReportData(
       debtPrincipalCents,
       retirementCents,
       retirementEstimated: estimated,
-      totalCents: savingsCents + debtPrincipalCents + retirementCents,
+      // Loan principal is shown but not counted: the payments are already in Spending (debt
+      // payments included), so counting the principal here too would double count the money.
+      totalCents: savingsCents + retirementCents,
     };
   };
   const now = setAside(month, 3);
+  // Income is take-home pay. Planned retirement and match come out before the paycheck, so they
+  // are added to the base when estimated: a numerator the base never held reads over 100%.
+  const base = (m: string, s: ReturnType<typeof setAside>) =>
+    incomeOf(m) + (s.retirementEstimated ? s.retirementCents : 0);
   const earlier = rateMonths
     .slice(0, 3)
-    .map((m, i) => ({ totalCents: setAside(m, i).totalCents, incomeCents: incomeOf(m) }))
+    .map((m, i) => {
+      const s = setAside(m, i);
+      return { totalCents: s.totalCents, incomeCents: incomeOf(m) > 0 ? base(m, s) : 0 };
+    })
     .filter((m) => m.incomeCents > 0);
   const savings = {
     ...now,
-    rateBp: rateBp(now.totalCents, incomeCents),
+    rateBp: incomeCents > 0 ? rateBp(now.totalCents, base(month, now)) : null,
     avgRateBp: trailingRateBp(earlier),
     basis: 'balances' as const,
   };

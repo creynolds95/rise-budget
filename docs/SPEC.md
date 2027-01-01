@@ -914,7 +914,7 @@ insight, never advice. The figures always work; the written summary is optional.
 
 - **Full months only.** The current month shows "report arrives on the 1st"; `/generate` returns 409 for an unfinished month.
 - **Spent splits three ways**: spending, savings (savings-goal and follow-rule categories) and debt paydown. Savings is good news and is tracked explicitly. "Surplus" is not a result; it is the signal for when to add to savings or pay down debt.
-- **Savings rate** = (savings + debt principal + retirement contributions) / income, for the month and the trailing average, with a one-line explanation.
+- **Savings rate** = (savings + retirement contributions) / income; when retirement is the plan's estimate (paid before the paycheck) it is added to the income base too. Debt principal is shown as a memo and never counted: debt payments are already in Spending, for the month and the trailing average, with a one-line explanation.
 - **Budget context first.** Variable categories are compared against their budget (over or under, at least $25 and 10%); fixed bills are never compared (the owner edits those lines to match). Each mover carries a 3-6 month trend line.
 - **Weather and gas are model context only.** No tiles; the reason is attached to the mover it explains.
 - **Net worth bridge by account kind**: contributions and market (investments), loans paid, savings accounts, cash (checking and card balances), home and other assets. Sums to the change; nothing unexplained.

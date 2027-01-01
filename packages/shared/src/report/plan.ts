@@ -45,14 +45,14 @@ export function splitRows(rows: readonly { name: string; cents: number }[]): Rep
 export const ReportSavings = z.object({
   /** Net money added to savings accounts (their balance change). */
   savingsCents: z.int(),
-  /** Loan principal paid down (loan balance change toward zero). */
+  /** Loan principal paid down (loan balance change toward zero). A memo: not in the total, because debt payments are already in Spending. */
   debtPrincipalCents: z.int(),
   /** Deposits into retirement and investment accounts. */
   retirementCents: z.int(),
   /** The retirement figure is the plan's monthly amount: no deposits were recorded. */
   retirementEstimated: z.boolean(),
   totalCents: z.int(),
-  /** (savings + principal + retirement) / income, basis points; null with no income. */
+  /** (savings + retirement) / income, basis points; null with no income. */
   rateBp: z.int().nullable(),
   /** The same over the three months before, summed; null with no earlier data. */
   avgRateBp: z.int().nullable(),
